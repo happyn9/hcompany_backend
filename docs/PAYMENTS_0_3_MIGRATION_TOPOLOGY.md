@@ -69,7 +69,7 @@ Le blueprint v1 prévoyait des colonnes sur des tables existantes (impossibles s
 | Accès partenaire | modification du contrat/compte | `partner_access_grant` (voir `PAYMENTS_0_3_PARTNER_TRANSITION.md`) |
 | Marqueur « simulé » des colis et paiements partenaires | `simulated` | porté par `payment_intent.is_simulated` pour les **nouveaux** paiements ; les existants sont classés par la rétro-classification (§6) |
 
-Clés étrangères : seules les références vers des tables **stables** (`user.id`) sont autorisées ; les objets métier sont référencés par `(service, subject_id)` **sans** clé étrangère (aucune dépendance de schéma entre les deux environnements).
+Clés étrangères : **aucune vers les tables existantes**. Vérifié en mémoire (SQLModel 0.0.22) : une clé étrangère vers une table d'une autre `MetaData` échoue (`NoReferencedTableError`). Les utilisateurs et les objets métier sont référencés par des **références logiques** (`user_id`, `(service, subject_id)` entiers indexés, contrôlés par le service). Voir `PAYMENTS_0_3_ALEMBIC_ISOLATED_ENV_ANALYSIS.md`.
 
 ### 4.3 Fail-closed
 Si l'environnement paiements n'est pas à jour (par exemple `alembic upgrade heads` seul a été lancé), l'application doit le détecter (`payments_schema_ready()` compare `alembic_version_payments` à la tête attendue) et **refuser toute initiation de paiement** (503) ; en production, le démarrage échoue ou se met en mode « paiements indisponibles » (choix M-4). Aucune confirmation de service n'est jamais produite sans schéma prêt.

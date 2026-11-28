@@ -1,6 +1,6 @@
-# Mission 0.3 — Blueprint de sécurisation des paiements et des flux financiers (version 2)
+# Mission 0.3 — Blueprint de sécurisation des paiements et des flux financiers (version 2.1)
 
-**Statut : PROPOSITION, version 2 du 28/11/2026. Aucun développement, aucune migration, aucun déploiement, aucune fusion. En attente de validation écrite avant le premier lot.**
+**Statut : PROPOSITION, version 2.1 du 28/11/2026 (architecture v2 validée comme base ; D-13 et D-14 tranchées). Aucun développement, aucune migration, aucun déploiement, aucune fusion. En attente de validation écrite avant le premier lot.**
 Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, réserves, règles de change, grand livre), Flutter/Rafiki, variables de production.
 
 **Documents liés (annexes de ce blueprint)**
@@ -10,6 +10,9 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | `docs/PAYMENTS_0_3_PARTNER_TRANSITION.md` | Types d'accès partenaires et régime transitoire |
 | `docs/PAYMENTS_0_3_CARGO_FINANCIAL_LIFECYCLE.md` | Colis : cycle financier, preuves, litiges, conditions de libération |
 | `docs/PAYMENTS_0_3_MULTICURRENCY_POLICY.md` | Marchés Zambie/RDC et quatre notions de devise |
+| `docs/PAYMENTS_0_3_ALEMBIC_ISOLATED_ENV_ANALYSIS.md` | Analyse technique de l'environnement Alembic indépendant (PostgreSQL, tables de version, déploiements, sauvegardes, restaurations, tests ; comparaison avec la fusion classique) |
+| `docs/PAYMENTS_0_3_LEDGER_OPENING_BALANCES.md` | Migration comptable des soldes historiques (provenance, réconciliation, écritures d'ouverture, gel ciblé D-14) |
+| `docs/PAYMENTS_0_3_RECONCILIATION_AND_RECOVERY.md` | Réconciliation et reprise (preuve suffisante, reprise après panne, délais, idempotence, alertes) |
 | `docs/PAYMENTS_SIMULATION_DEEP_AUDIT.md` | Preuves (constats PA-*, CG-*, SH-*, BIL-*, LOG-*, X-*, ROOT-*) |
 
 ## Historique des versions
@@ -17,6 +20,7 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 |---|---|
 | v1 (28/11) | Six états, paquet `app/payments/`, grand livre, matrice par service |
 | **v2 (28/11)** | **Quatre machines indépendantes** (paiement, service, comptabilité, versement) + litige ; grand livre source de vérité ; matrice des états financiers ; régime transitoire des partenaires ; cycle de vie des colis (libération immédiate refusée) ; politique multidevise par marché ; analyse des migrations (aucune fusion, aucun test H-Food modifié) ; **lot 2 prioritaire et autonome** ; dépendances réelles entre les huit lots ; H-Money exclu (plus d'import) |
+| **v2.1 (28/11 soir)** | v2 **validée comme base d'architecture**. **D-13** (environnements) et **D-14** (gel conservateur des retraits) **tranchées** → règles R11, R12. Trois annexes ajoutées (Alembic isolé, soldes historiques, réconciliation). §9 réécrit en **registre des décisions** (prise / en attente). Risques RK-14, RK-15 ; critères AC-31 à AC-34. Aucun développement autorisé |
 
 ## 0. Règles et décisions intégrées
 
@@ -32,6 +36,8 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | R8 | **(28/11 14h)** Pas de libération automatique des fonds de colis immédiatement après livraison sans contestation | annexe Colis |
 | R9 | **(28/11 14h)** Aucune fusion des têtes Alembic, aucun test H-Food modifié | annexe migrations |
 | R10 | **(28/11 14h)** Tarification par marché : Zambie ZMW, RDC USD | annexe devises |
+| R11 | **(D-13, définitive)** Environnements : **développement** = simulations permises ; **staging/démonstration** = permises avec données **fictives** ; **production** = simulations **strictement interdites** ; configuration prestataire absente en production ⇒ **refus de paiement propre** (pas d'arrêt de l'API) | I-2, AC-31 |
+| R12 | **(D-14, définitive)** Gel **conservateur** des retraits dont l'origine financière n'est pas démontrée ; fonds **ciblés et vérifiés** non bloqués arbitrairement ; montants **indéterminables isolés** jusqu'à réconciliation | annexe soldes historiques, AC-32 |
 
 Invariants techniques :
 - **I-1** Un solde retirable ne se calcule qu'à partir d'écritures de l'espace comptable `REAL`, issues d'un paiement confirmé par le prestataire.
@@ -262,7 +268,7 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | f | Script d'audit **lecture seule** des fonds simulés déjà créés (X-1) | `scripts/` (nouveau, lecture seule) |
 
 **Hors lot 2** : grand livre, retraits (X-1 reste ouvert jusqu'au lot 5), intents, nouvelles tables, partenaires/accès, colis (libération), multidevise.
-**Mesure opérationnelle associée (décision, pas du code)** : tant que le lot 5 n'est pas livré, **geler les validations de retraits** pour les fonds d'origine non prouvée.
+**Mesure opérationnelle associée (D-14, tranchée ; pas du code)** : tant que le lot 5 n'est pas livré, geler **de façon conservatrice** les validations de retraits dont l'origine n'est pas démontrée ; les fonds **ciblés et vérifiés** ne sont pas bloqués arbitrairement ; les montants **indéterminables** sont isolés jusqu'à réconciliation. La modalité (O1 opérationnelle / O2 garde technique) reste **D-14b, en attente** (annexe soldes historiques).
 
 **Critères d'acceptation du lot 2**
 | # | Critère | Vérification |
@@ -277,7 +283,7 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | L2-8 | H-Learning inchangé (tests existants verts, décompte exact) | Suite complète |
 
 **Tests** : unitaires passerelle ; matrice « production » des 5 flux ; vitest `Payment.jsx` ; régression complète fichier par fichier.
-**Effet de bord à décider (D-13)** : après le lot 2, **toute démonstration qui tourne sur un environnement « production » cessera de simuler les paiements** (la prise de vue de la démo 15 s montre des paiements en mode démonstration). Les démonstrations doivent tourner sur un environnement non production. **À confirmer par vous avant le lot.**
+**Effet de bord (D-13, tranchée)** : après le lot 2, **toute démonstration qui tourne sur un environnement « production » cessera de simuler les paiements**. Les démonstrations tournent sur **staging/démonstration avec données fictives** ; le staging n'est **jamais** alimenté par une restauration de production non anonymisée (RK-15). Voir aussi RK-14 : la valeur par défaut de `environment` est « development » (échec ouvert), donc le lot 2 doit être **prouvé sur la valeur réelle de production par un test**, et une mesure complémentaire (D-15) est proposée.
 **Point de validation** : rapport + PR + vérification que la production refuse bien le simulé sur une base jetable ; votre validation écrite avant le lot 1 ou 3.
 
 ### 6.4 Les autres lots (contenu, critères, tests, validation)
@@ -321,6 +327,8 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | RK-11 | UX asynchrone du mobile money (attente de validation sur le téléphone) | Moyenne | Écran d'attente, polling, message d'incertitude |
 | RK-12 | Journal d'audit admin reporté en P1 : validations de retraits non journalisées complètement | Moyenne | `processed_by_user_id`, provenance et preuve conservés dans `payout_settlement` |
 | RK-13 | Régression sur les modules existants | Moyenne | Régression complète, H-Food/H-Money non touchés |
+| RK-14 | `environment` vaut « development » par défaut : une production mal configurée **simule** (échec ouvert) | Haute | Test sur la valeur de production ; proposition D-15 (refus du simulé sans drapeau explicite) ; alerte A-9 |
+| RK-15 | Staging alimenté par des données de production (fuite de données ; paiements réels ou simulés confondus) | Moyenne | Interdiction de restauration non anonymisée ; données fictives ; annexe Alembic §5 |
 
 ## 8. Critères d'acceptation globaux (vérifiables)
 | # | Critère | Vérification | Lot |
@@ -355,34 +363,69 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | AC-28 | Colis : CG-AC-1 à 10 (annexe) | Tests de l'annexe | L3, L5 |
 | AC-29 | Devises : FX-1 à FX-8 (annexe) | Tests de l'annexe | L1, L4, L6 |
 | AC-30 | Migrations : MIG-1 à 7 (annexe) ; têtes principales inchangées | Tests de l'annexe | L1 |
+| AC-31 | D-13 : production ⇒ 0 simulation (construction et exécution) ; configuration prestataire absente ⇒ refus propre 503 + alerte, API démarre ; staging ⇒ simulation permise, données fictives | Tests de configuration par environnement | L2 |
+| AC-32 | D-14 : bénéficiaire avec fonds vérifiés + non démontrés ⇒ retirable = vérifiés, non démontrés isolés ; aucun solde repris en `REAL` automatiquement (LB-AC-1 à 10) | Tests de l'annexe | L0, L5 |
+| AC-33 | Réconciliation : RC-AC-1 à 12 (annexe) ; un incertain n'est jamais payé ni échoué sans preuve suffisante | Tests de l'annexe | L1, L6 |
+| AC-34 | Alembic indépendant : sauvegarde/restauration couvrent les deux tables de version ; schéma absent ⇒ paiements « indisponibles » (M-4) | Tests de l'annexe Alembic | L1 |
 
-## 9. Décisions
-### 9.1 Décisions de la v1 : état
-| Ancienne | État |
-|---|---|
-| D-1 vocabulaire des états | **Remplacée** par §1 (machines indépendantes, cinq notions clarifiées) ; à confirmer par lecture |
-| D-2 réutiliser H-Money | **Tranchée** : non, H-Money est hors périmètre ; copie indépendante du modèle |
-| D-3 ordonnanceur | **Ouverte** |
-| D-4 partenaires existants | **Traitée** dans l'annexe (valider P-1 à P-6) |
-| D-5 libération des colis | **Tranchée** : libération immédiate refusée ; annexe Colis |
-| D-6 logement « sur demande » | **Ouverte** (recommandée : flux « demander un prix ») |
-| D-7 devise partenaires | **Traitée** dans l'annexe devises (valider CU-*) |
-| D-8 renouvellements | Intégrée à P-6 |
-| D-9 versement automatique | **Ouverte** (hors mission : versement manuel avec preuve) |
-| D-10 Alembic | **Tranchée** : aucune fusion, aucun test H-Food modifié ; annexe migrations (valider M-1 à M-4) |
-| D-11 prestataire | **Ouverte** (DEP-1) |
-| D-12 recette | **Ouverte** |
+## 9. Registre des décisions
 
-### 9.2 Décisions attendues maintenant
-| # | Décision | Pour quel lot |
-|---|---|---|
-| D-13 | Où tournent les démonstrations après le lot 2 (environnement non production) | **L2** |
-| D-14 | Gel opérationnel des validations de retraits issus de fonds d'origine non prouvée jusqu'au lot 5 | L2 |
-| M-1 à M-4 | Environnement Alembic séparé, emplacement, convergence future, comportement si schéma absent | L1 |
-| P-1 à P-6 | Régime transitoire partenaires | L4 |
-| C-1 à C-9 | Fenêtre, preuves, litiges des colis | L5 (données en L0) |
-| CU-1 à CU-7 | Marchés, devises, taux | L1, L4, L6 |
-| D-3, D-6, D-9, D-11, D-12 | Ordonnanceur, logement sur demande, versement automatique, prestataire, recette | L1 à L6 |
+**Lecture** : « **Prise** » = validée explicitement par le propriétaire par écrit. « **En attente** » = proposition seulement. **Aucune décision en attente n'est supposée approuvée** ; les recommandations ci-dessous ne valent pas autorisation.
+
+### 9.1 Décisions prises
+| Décision | Proposition | Risque | Recommandation | Statut |
+|---|---|---|---|---|
+| R1–R6 règles métier (simulé jamais retirable ni confirmant ; abonnement sans paiement refusé ; incertain ≠ échec ; montant ≤ 0 jamais payé) | §0 | — | Appliquer | **Prise** (08:03) |
+| R7 machines indépendantes, grand livre source de vérité | §1 | Complexité | Appliquer | **Prise** (v2 validée comme base d'architecture) |
+| R8 pas de libération immédiate des colis ; R9 aucune fusion Alembic, tests H-Food intacts ; R10 ZMW/USD par marché | §0 | — | Appliquer | **Prise** (08:14) |
+| D-2 H-Money hors périmètre, aucun import | §1 | — | Copie indépendante du modèle | **Prise** |
+| **D-13** Environnements : dev = simulations ; staging/démo = simulations avec données fictives ; **production = simulations interdites** ; configuration prestataire absente en production ⇒ refus de paiement propre | §0 R11 | Production mal configurée qui simule (RK-14) ; démonstrations sur « production » arrêtées (RK-2) ; staging alimenté par de vraies données (RK-15) | Test sur la valeur de production ; D-15 ; staging à données fictives | **Prise** (28/11 14h46) |
+| **D-14** Gel conservateur des retraits d'origine non démontrée ; fonds ciblés et vérifiés non bloqués arbitrairement ; montants indéterminables isolés | §0 R12 ; annexe soldes historiques | Bloquer à tort des fonds réels ; laisser sortir des fonds fictifs | Modalité D-14b ci-dessous | **Prise** (28/11 14h46) |
+| D-10 aucune fusion des têtes, aucun test H-Food modifié | annexe migrations | — | Appliquer | **Prise** |
+| D-5 libération immédiate des colis refusée | annexe Colis | — | Fenêtre de contestation (C-1) | **Prise** (durées : C-1, en attente) |
+
+### 9.2 Décisions en attente (aucune n'est présumée approuvée)
+| # | Proposition | Risque | Recommandation | Statut |
+|---|---|---|---|---|
+| **M-1** | Environnement Alembic séparé `alembic_payments/` (une ligne dans `entrypoint.sh`) | Deux environnements à exploiter (RK-9) ; sans lui, L1 bloqué (DEP-4) | Oui (option 0) | **En attente** |
+| M-2 | Emplacement et nom `alembic_payments/`, table `alembic_version_payments` | Collision de noms | Valider | **En attente** |
+| M-3 | Convergence ultérieure vers un graphe unique | Dette durable si jamais planifiée | À planifier après clôture du P0 | **En attente** |
+| M-4 | Schéma de paiement absent en production : paiements « indisponibles », le reste de l'API continue | Refuser le démarrage couperait toute l'API | Mode « indisponible » | **En attente** |
+| M-5 | Pooler de connexions utilisé au déploiement (verrou consultatif) | Verrou perdu en mode transaction | Répondre avant L1 | **En attente** |
+| **P-1** | Date et durée de la revue transitoire des partenaires | Coupure ou laxisme prolongé | Durée courte fixée après liste L0 | **En attente** |
+| P-2 | À l'échéance : file « à décider » (ou coupure après préavis) | Coupure d'accès à de vrais partenaires (RK-3) | File « à décider », aucune coupure automatique | **En attente** |
+| P-3 | Qui valide la liste et chaque conversion | Conversions injustifiées | Le propriétaire | **En attente** |
+| P-4 | Durée et périmètre de l'essai (aujourd'hui 7 jours) | Essais répétés | Essai unique, 7 jours | **En attente** |
+| P-5 | Qui peut accorder une autorisation administrative | Accès sans paiement | Rôle restreint, motif obligatoire | **En attente** |
+| P-6 | Renouvellements : rappels manuels ou prélèvement | Expiration silencieuse | Rappels manuels d'abord | **En attente** |
+| **C-1** | Durées de contestation par catégorie/palier (après données L0) | Trop court : litiges ; trop long : trésorerie des agences (RK-10) | Aucune valeur par défaut ; rien libéré tant que non fixé | **En attente** |
+| C-2 | Seuils de valeur et preuves par palier | Fraude vs friction | Preuves E-1..E-6 par palier | **En attente** |
+| C-3 | SLA de réponse de l'agence et délai de décision admin | Dossiers bloqués | À fixer après L0 | **En attente** |
+| C-4 | Retour à l'expéditeur et frais | Litiges de coûts | À fixer | **En attente** |
+| C-5 | SMS au destinataire (coût, prestataire DEP-7) | Preuve E-2 indisponible | Oui si prestataire disponible | **En attente** |
+| C-6 | Géolocalisation de l'agent (consentement) | Vie privée | Optionnelle, avec consentement | **En attente** |
+| C-7 | Durée de conservation des photos | Vie privée / stockage | Courte, bornée | **En attente** |
+| C-8 | Libération anticipée : qui confirme | Fraude | Destinataire et expéditeur | **En attente** |
+| C-9 | T_max d'absence de preuve | Fonds bloqués indéfiniment | Escalade humaine, jamais libération auto | **En attente** |
+| **CU-1** | Services ouverts par marché et calendrier | Ouverture prématurée de la RDC | Zambie d'abord | **En attente** |
+| CU-2 | Encaissement RDC (USD seul ou autre) | Moyen de paiement non codé (RK-8) | USD seul | **En attente** |
+| CU-3 | Devise comptable de référence | Écarts de conversion | ZMW (actuel) | **En attente** |
+| CU-4 | Source des taux et qui les saisit | Taux erronés | Table propre `payment_fx_rate`, saisie par rôle restreint | **En attente** |
+| CU-5 | Règlement des bénéficiaires congolais en USD : canal | Réglementaire | Après avis DEP-6 | **En attente** |
+| CU-6 | Devise historique des offres partenaires existantes | Offres sans devise | `unknown` ⇒ refus jusqu'à confirmation | **En attente** |
+| CU-7 | Traitement fiscal et réglementaire | Hors périmètre | Avis juridique (DEP-6) | **En attente** |
+| **D-14b** | Modalité du gel avant L5 : O1 opérationnelle (rapport lecture seule) ou O2 garde technique (code, validation séparée) | O1 dépend de la discipline humaine ; O2 est du code hors lot 2 | O1 immédiatement, O2 si l'exposition est chiffrée significative | **En attente** |
+| D-15 | Refus du fournisseur simulé sans drapeau explicite même si `environment` vaut « development » | Production mal configurée (RK-14) | Oui, à étudier dans le lot 2 | **En attente** |
+| LB-1..LB-7 | Comptes de démonstration ; source des relevés ; communication aux bénéficiaires ; retraits déjà versés ; double approbation ; annulation des soldes simulés ; date de bascule (annexe soldes) | Exposition financière ; bénéficiaires trompés | Voir annexe | **En attente** |
+| RC-1..RC-7 | Barème d'interrogation ; seuils d'alerte et `T_max` ; double approbation ; `T_hold_max` ; canaux d'alerte ; sémantique « introuvable » ; RPO/RTO | Écarts non résolus ; ressources bloquées | Valeurs proposées dans l'annexe | **En attente** |
+| D-3 | Ordonnanceur externe | Incertains résolus à la main (DEP-3) | À choisir avant L1/L6 | **En attente** |
+| D-6 | Logement « sur demande » | Réservation payante à 0 | Flux « demander un prix » | **En attente** |
+| D-9 | Versement automatique | Risque réglementaire | Versement manuel avec preuve (hors mission) | **En attente** |
+| D-11 | Choix du prestataire de paiement | Aucune preuve réelle (DEP-1) | À fixer par le propriétaire | **En attente** |
+| D-12 | Recette en conditions réelles | Non prouvé sans elle | Par le propriétaire, L6 | **En attente** |
+
+### 9.3 Ce qui est requis avant tout lot
+Votre **validation écrite** pour chaque lot. Le **lot 2 n'est pas commencé** : D-13 et D-14 sont tranchées, mais le démarrage du lot 2 reste soumis à votre feu vert écrit.
 
 ## 10. Contraintes respectées dans ce document
 Aucun code, aucune migration, aucune configuration, aucun test modifiant des données (l'analyse du graphe Alembic a utilisé l'API de lecture sans base), aucun déploiement, aucune fusion. H-Food et H-Money non touchés. Le P1 n'est pas commencé. **Aucun lot ne démarre sans votre validation écrite.**
