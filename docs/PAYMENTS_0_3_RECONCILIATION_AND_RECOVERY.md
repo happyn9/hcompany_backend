@@ -71,9 +71,10 @@ Un callback seul ne suffit pas (il peut être forgé ou rejoué) ; une interroga
 | A-6 | Intents en attente mais **aucun callback** reçu depuis N min | Moyenne |
 | A-7 | Battement de cœur du travail de reprise absent | Haute |
 | A-8 | Invariant du grand livre ou projection ≠ grand livre | Critique |
-| A-9 | **Tentative simulée détectée en production** | Critique (D-13) |
-| A-10 | **Configuration prestataire absente en production** (refus de paiement propre actif) | Haute (D-13) |
+| A-9 | **Tentative simulée détectée en production** (y compris avec un paramètre d'activation présent) | Critique (D-13, D-15) |
+| A-10 | **Configuration prestataire absente en production** (refus de paiement propre actif ; aucune simulation de repli) | Haute (D-13, D-15) |
 | A-11 | Relevé non importé > 24 h | Moyenne |
+| A-12 | **Configuration d'environnement incohérente ou ambiguë** (environnement inconnu/vide, paramètre d'activation non booléen, activation présente en production) ⇒ refus sûr actif | Haute (D-15) |
 
 Canaux proposés : journal applicatif structuré + Sentry (déjà présent) ; notification interne à l'administrateur ; e-mail ; pager externe laissé ouvert (RC-5). Les alertes ne contiennent **ni numéro de carte/téléphone complet ni secret**.
 
@@ -91,7 +92,7 @@ Canaux proposés : journal applicatif structuré + Sentry (déjà présent) ; no
 Écarts typés : `paid_at_provider_not_confirmed`, `confirmed_not_at_provider`, `amount_mismatch`, `currency_mismatch`, `duplicate_provider_ref`, `paid_after_failed`, `unfulfillable_after_confirm`. Le grand livre prévaut ; une correction passe par un ajustement approuvé (T7).
 
 ## 10. Tests (fournisseur de test scripté, hors production)
-Un fournisseur simulé **scriptable** (réponses programmées : succès tardif, échec, introuvable, 5xx, callback doublé/hors ordre/contradictoire, signature invalide) est livré en lot 1 **uniquement hors production**.
+Un fournisseur simulé **scriptable** (réponses programmées : succès tardif, échec, introuvable, 5xx, callback doublé/hors ordre/contradictoire, signature invalide) est livré en lot 1 **uniquement hors production**, désactivé par défaut et sur activation explicite (D-15).
 
 | # | Critère d'acceptation |
 |---|---|
@@ -107,6 +108,7 @@ Un fournisseur simulé **scriptable** (réponses programmées : succès tardif, 
 | RC-AC-10 | Alertes A-1..A-11 émises aux seuils ; aucune donnée sensible dans leur contenu |
 | RC-AC-11 | Relevé : intent sans ligne / ligne sans intent ⇒ écart typé |
 | RC-AC-12 | Recherche statique : aucun code ne passe `uncertain → failed` ou ne rembourse sans preuve |
+| RC-AC-13 | D-15 : alertes A-9, A-10, A-12 émises dans les cas correspondants ; **la reprise ne s'appuie jamais sur le fournisseur simulé en production** ; le fournisseur de test scripté n'est constructible qu'avec activation explicite hors production |
 
 ## 11. Décisions attendues (registre §9)
 RC-1 barème d'interrogation (§4) ; RC-2 `T_uncertain_alert`, `T_escalate`, `T_max` ; RC-3 seuil et approbateurs de la double approbation ; RC-4 `T_hold_max` (durée maximale de conservation d'une ressource en attente) ; RC-5 canaux d'alerte (pager externe ?) ; RC-6 sémantique « introuvable » du prestataire (valant échec après combien de temps, ou jamais) ; RC-7 objectifs de sauvegarde RPO/RTO et conservation des exports du grand livre (annexe Alembic).

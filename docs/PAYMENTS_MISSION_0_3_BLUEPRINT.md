@@ -1,6 +1,6 @@
 # Mission 0.3 — Blueprint de sécurisation des paiements et des flux financiers (version 2.1)
 
-**Statut : PROPOSITION, version 2.1 du 28/11/2026 (architecture v2 validée comme base ; D-13 et D-14 tranchées). Aucun développement, aucune migration, aucun déploiement, aucune fusion. En attente de validation écrite avant le premier lot.**
+**Statut : PROPOSITION, version 2.2 du 28/11/2026 (architecture v2 validée comme base ; D-13, D-14, D-14b et D-15 tranchées). Aucun développement, aucune migration, aucun déploiement, aucune fusion. En attente de validation écrite avant le premier lot.**
 Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, réserves, règles de change, grand livre), Flutter/Rafiki, variables de production.
 
 **Documents liés (annexes de ce blueprint)**
@@ -21,6 +21,7 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | v1 (28/11) | Six états, paquet `app/payments/`, grand livre, matrice par service |
 | **v2 (28/11)** | **Quatre machines indépendantes** (paiement, service, comptabilité, versement) + litige ; grand livre source de vérité ; matrice des états financiers ; régime transitoire des partenaires ; cycle de vie des colis (libération immédiate refusée) ; politique multidevise par marché ; analyse des migrations (aucune fusion, aucun test H-Food modifié) ; **lot 2 prioritaire et autonome** ; dépendances réelles entre les huit lots ; H-Money exclu (plus d'import) |
 | **v2.1 (28/11 soir)** | v2 **validée comme base d'architecture**. **D-13** (environnements) et **D-14** (gel conservateur des retraits) **tranchées** → règles R11, R12. Trois annexes ajoutées (Alembic isolé, soldes historiques, réconciliation). §9 réécrit en **registre des décisions** (prise / en attente). Risques RK-14, RK-15 ; critères AC-31 à AC-34. Aucun développement autorisé |
+| **v2.2 (28/11 nuit)** | **D-14b** (gel : O1 immédiatement, O2 = évaluation seulement) et **D-15** (simulations désactivées par défaut, activation explicite, refus absolu en production) **tranchées** → règles R13, R14. Critères AC-35 à AC-38 ajoutés (AC-31 et AC-32 inchangés). Risques RK-14 précisé, RK-16 à RK-18 ; dépendances DEP-8, DEP-9 ; §9 complété (fiches de décision et traçabilité). Lot 2 : activation explicite, L2-4 reformulé. Documentation uniquement |
 
 ## 0. Règles et décisions intégrées
 
@@ -38,6 +39,8 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | R10 | **(28/11 14h)** Tarification par marché : Zambie ZMW, RDC USD | annexe devises |
 | R11 | **(D-13, définitive)** Environnements : **développement** = simulations permises ; **staging/démonstration** = permises avec données **fictives** ; **production** = simulations **strictement interdites** ; configuration prestataire absente en production ⇒ **refus de paiement propre** (pas d'arrêt de l'API) | I-2, AC-31 |
 | R12 | **(D-14, définitive)** Gel **conservateur** des retraits dont l'origine financière n'est pas démontrée ; fonds **ciblés et vérifiés** non bloqués arbitrairement ; montants **indéterminables isolés** jusqu'à réconciliation | annexe soldes historiques, AC-32 |
+| R13 | **(D-14b, définitive)** Gel appliqué **immédiatement par la procédure O1** (rapport lecture seule + procédure provisoire) ; **O2** (contrôle technique) = **évaluation de l'exposition seulement**, **aucune implémentation** sans nouvelle validation écrite ; jamais de reclassement automatique d'un montant incertain en solde disponible | annexe soldes historiques §4, AC-37, AC-38 |
+| R14 | **(D-15, définitive)** Simulations **désactivées par défaut** ; dev et staging/démo : **activation explicite** (staging : données fictives uniquement) ; production : **interdites même si un paramètre d'activation est présent** ; configuration absente, incohérente ou ambiguë ⇒ **échec sûr** (refus) ; la valeur par défaut de `environment` ne suffit jamais à autoriser une simulation | I-2, AC-35, AC-36 |
 
 Invariants techniques :
 - **I-1** Un solde retirable ne se calcule qu'à partir d'écritures de l'espace comptable `REAL`, issues d'un paiement confirmé par le prestataire.
@@ -260,7 +263,8 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 **Contenu proposé (rien n'est fait)**
 | # | Changement | Fichier(s) |
 |---|---|---|
-| a | En production, `charge()` ne renvoie **jamais** un succès simulé : résultat `success=False, unavailable=True` avec message clair | `services/payments/gateway.py` (37-61, 77-78) |
+| a | En production, `charge()` ne renvoie **jamais** un succès simulé, **quelle que soit la configuration** (y compris un paramètre d'activation présent) : résultat `success=False, unavailable=True` avec message clair | `services/payments/gateway.py` (37-61, 77-78) |
+| a2 | **(D-15)** Hors production, le simulé n'est utilisé que sur **activation explicite** ; sans activation, ou si l'environnement est inconnu, vide ou ambigu : refus propre. Aujourd'hui l'absence de clé **déclenche** la simulation (`config.py` 76-82) : ce comportement par défaut est **supprimé**. Le nom du paramètre est une **proposition documentaire** (§9.4) | `config.py` (paramètre d'activation ; le nom exact reste à valider), `gateway.py` |
 | b | Montant ≤ 0 ou non numérique ⇒ jamais un succès | idem |
 | c | Les cinq appels traduisent « indisponible » en **503** avec libération des ressources (déjà prévue par leur branche d'échec) | `shopping/routers/buyer.py` 54-58 ; `transport/routers/public.py` 123-127 ; `transport/cargo.py` 380-386 ; `lodging/routers/guest.py` 51-55 ; `routers/partners.py` 1081-1088 |
 | d | **Partenaires : honnêteté de l'état** — un paiement `failed`/indisponible ne renvoie plus 201 et la page n'affiche plus « Paiement confirmé » (sans cela, le lot 2 ferait croire à tous les partenaires qu'ils ont payé : PA-4) | `partners.py` 1038-1088 ; site `pages/Payment.jsx` 248-249, 357 |
@@ -268,7 +272,7 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | f | Script d'audit **lecture seule** des fonds simulés déjà créés (X-1) | `scripts/` (nouveau, lecture seule) |
 
 **Hors lot 2** : grand livre, retraits (X-1 reste ouvert jusqu'au lot 5), intents, nouvelles tables, partenaires/accès, colis (libération), multidevise.
-**Mesure opérationnelle associée (D-14, tranchée ; pas du code)** : tant que le lot 5 n'est pas livré, geler **de façon conservatrice** les validations de retraits dont l'origine n'est pas démontrée ; les fonds **ciblés et vérifiés** ne sont pas bloqués arbitrairement ; les montants **indéterminables** sont isolés jusqu'à réconciliation. La modalité (O1 opérationnelle / O2 garde technique) reste **D-14b, en attente** (annexe soldes historiques).
+**Mesure opérationnelle associée (D-14 et D-14b, tranchées ; pas du code)** : tant que le lot 5 n'est pas livré, **la procédure O1 s'applique immédiatement** (annexe soldes historiques §4) : rapport en lecture seule par bénéficiaire, procédure provisoire interdisant le retrait des seuls montants non vérifiés, sans bloquer arbitrairement les montants démontrés. **O2** : évaluation de l'exposition seulement ; **aucune implémentation** n'est comprise dans le lot 2 ni autorisée par cette mission. Un rapport en lecture seule n'est **pas** un blocage technique : la protection repose sur la procédure et ses responsables (RK-17).
 
 **Critères d'acceptation du lot 2**
 | # | Critère | Vérification |
@@ -276,14 +280,14 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | L2-1 | En production sans clés, chacun des 5 flux répond 503 ; 0 commande/billet/colis/réservation payés ; ressources restituées ; 0 notification de succès | Test paramétré par flux (SQLite) |
 | L2-2 | `charge()` ne renvoie jamais `success=True` avec `simulated=True` quand `is_production` est vrai (toutes les méthodes) | Test unitaire |
 | L2-3 | Montants 0, négatifs, NaN ⇒ pas de succès | Test unitaire |
-| L2-4 | Hors production, comportement actuel inchangé (la démonstration fonctionne) | Tests existants + test dédié |
+| L2-4 | Hors production, **avec activation explicite** (D-15), comportement de simulation inchangé (la démonstration fonctionne) ; **sans activation**, refus propre. Tout test existant qui repose sur la simulation par défaut est adapté **en activant explicitement** la simulation dans sa propre configuration de test ; un test H-Food ou H-Money qui en dépendrait ne serait **pas modifié** : arrêt et signalement | Tests existants + test dédié |
 | L2-5 | Partenaires : paiement non réussi ⇒ erreur d'API (jamais 201) et aucune mention « Paiement confirmé » à l'écran | Test API + vitest + navigateur aux 4 tailles |
 | L2-6 | L'API démarre en production sans clés | Test de configuration |
 | L2-7 | Aucune migration, aucune table, aucune modification de H-Food/H-Money ; `git diff --stat` limité aux fichiers listés | Revue du diff |
 | L2-8 | H-Learning inchangé (tests existants verts, décompte exact) | Suite complète |
 
 **Tests** : unitaires passerelle ; matrice « production » des 5 flux ; vitest `Payment.jsx` ; régression complète fichier par fichier.
-**Effet de bord (D-13, tranchée)** : après le lot 2, **toute démonstration qui tourne sur un environnement « production » cessera de simuler les paiements**. Les démonstrations tournent sur **staging/démonstration avec données fictives** ; le staging n'est **jamais** alimenté par une restauration de production non anonymisée (RK-15). Voir aussi RK-14 : la valeur par défaut de `environment` est « development » (échec ouvert), donc le lot 2 doit être **prouvé sur la valeur réelle de production par un test**, et une mesure complémentaire (D-15) est proposée.
+**Effet de bord (D-13, tranchée)** : après le lot 2, **toute démonstration qui tourne sur un environnement « production » cessera de simuler les paiements**. Les démonstrations tournent sur **staging/démonstration avec données fictives** ; le staging n'est **jamais** alimenté par une restauration de production non anonymisée (RK-15). Voir aussi RK-14 : la valeur par défaut de `environment` est « development » (échec ouvert), donc le lot 2 doit être **prouvé sur la valeur réelle de production par un test**, et la décision **D-15 (tranchée)** s'applique : simulations désactivées par défaut, activation explicite, refus absolu en production. **Conséquence** : un environnement de développement, d'intégration continue ou de démonstration qui simulait « automatiquement » doit désormais activer explicitement la simulation (RK-16).
 **Point de validation** : rapport + PR + vérification que la production refuse bien le simulé sur une base jetable ; votre validation écrite avant le lot 1 ou 3.
 
 ### 6.4 Les autres lots (contenu, critères, tests, validation)
@@ -310,6 +314,8 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | DEP-5 | Accès réseau sortant pour tester un prestataire | Contrats prestataire non exécutés par moi |
 | DEP-6 | Avis juridique : détention de fonds clients, séquestre, change, versement (Zambie, RDC) | Risque réglementaire non évalué ici |
 | DEP-7 | Prestataire SMS (confirmation destinataire des colis) | Preuve E-2 indisponible |
+| DEP-8 | Données pour le rapport O1 et l'évaluation O2 : lecture seule des soldes, commandes, réservations, billets, retraits (copie ou accès en lecture fourni par vous ; aucune base de production touchée par moi) | Rapport O1 impossible ; procédure provisoire sans base chiffrée |
+| DEP-9 | **Désignation par vous** des responsables de la procédure O1 (qui contrôle, qui valide, qui archive) | La procédure O1 reste inapplicable |
 
 ### 7.2 Risques
 | # | Risque | Gravité | Atténuation |
@@ -327,8 +333,11 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | RK-11 | UX asynchrone du mobile money (attente de validation sur le téléphone) | Moyenne | Écran d'attente, polling, message d'incertitude |
 | RK-12 | Journal d'audit admin reporté en P1 : validations de retraits non journalisées complètement | Moyenne | `processed_by_user_id`, provenance et preuve conservés dans `payout_settlement` |
 | RK-13 | Régression sur les modules existants | Moyenne | Régression complète, H-Food/H-Money non touchés |
-| RK-14 | `environment` vaut « development » par défaut : une production mal configurée **simule** (échec ouvert) | Haute | Test sur la valeur de production ; proposition D-15 (refus du simulé sans drapeau explicite) ; alerte A-9 |
+| RK-14 | `environment` vaut « development » par défaut : une production mal configurée **simule** (échec ouvert) | Haute | **D-15 tranchée** : activation explicite requise ; la valeur par défaut ne suffit jamais ; production = refus même avec activation ; échec sûr si configuration ambiguë ; test sur la valeur réelle de production (AC-35, AC-36) ; alerte A-9, A-12 |
 | RK-15 | Staging alimenté par des données de production (fuite de données ; paiements réels ou simulés confondus) | Moyenne | Interdiction de restauration non anonymisée ; données fictives ; annexe Alembic §5 |
+| RK-16 | Environnements de développement, CI et démonstration qui comptaient sur la simulation par défaut cessent de fonctionner tant que l'activation explicite n'est pas posée | Moyenne | Documenter l'activation par environnement ; adapter les tests concernés en lot 2 ; ne modifier aucun test H-Food/H-Money (arrêt et signalement) |
+| RK-17 | **O1 n'est pas un blocage technique** : le gel avant le lot 5 repose sur la discipline humaine (oubli, erreur, retrait validé sans contrôle) | Haute | Responsables nommés, contrôle obligatoire avant chaque retrait, journal de décision, revue périodique ; évaluation O2 pour juger si un contrôle technique est nécessaire ; durée la plus courte possible |
+| RK-18 | Le rapport O1 est incomplet ou périmé (objets sans `checkout_id`, colis) : un montant incertain est pris pour vérifié | Moyenne | Règle « le moins privilégié en cas de doute » : tout montant non démontré est classé non vérifié ; rapport daté, avec empreinte, relancé avant chaque série de validations |
 
 ## 8. Critères d'acceptation globaux (vérifiables)
 | # | Critère | Vérification | Lot |
@@ -367,6 +376,10 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | AC-32 | D-14 : bénéficiaire avec fonds vérifiés + non démontrés ⇒ retirable = vérifiés, non démontrés isolés ; aucun solde repris en `REAL` automatiquement (LB-AC-1 à 10) | Tests de l'annexe | L0, L5 |
 | AC-33 | Réconciliation : RC-AC-1 à 12 (annexe) ; un incertain n'est jamais payé ni échoué sans preuve suffisante | Tests de l'annexe | L1, L6 |
 | AC-34 | Alembic indépendant : sauvegarde/restauration couvrent les deux tables de version ; schéma absent ⇒ paiements « indisponibles » (M-4) | Tests de l'annexe Alembic | L1 |
+| AC-35 | **D-15 (activation)** : matrice environnement × activation × clés : **dev sans activation ⇒ refus** ; dev avec activation ⇒ simulation ; staging avec activation ⇒ simulation (données fictives) ; **production, avec ou sans activation ⇒ refus propre, 0 simulation, alerte A-9** ; environnement inconnu, vide, mal orthographié ou paramètre non booléen ⇒ refus ; la valeur par défaut de `environment` seule ⇒ refus | Test paramétré sur toute la matrice, y compris la valeur réelle de production | L2 |
+| AC-36 | **D-15 (étanchéité)** : aucun chemin de code n'atteint le fournisseur simulé quand l'environnement est « production », quelle que soit la configuration ; construction et exécution | Test unitaire + recherche statique de tous les appels au chemin simulé | L1, L2 |
+| AC-37 | **D-14b (O1)** : rapport lecture seule par bénéficiaire (vérifié / non démontré / inconnu), daté, avec empreinte ; aucune ligne modifiée (comptages et sommes identiques avant/après) ; **aucun reclassement automatique** d'un montant incertain en disponible ; procédure écrite avec responsables, contrôle avant chaque retrait et journal de décision ; un bénéficiaire ayant 100 vérifiés et 100 non démontrés peut retirer 100 (vérifié non bloqué), les 100 non démontrés sont refusés ou mis en attente avec motif consigné | Rapport d'essai sur jeu de données jetable ; revue de la procédure par vous ; LB-AC-1, 8, 9, 11 | L0 |
+| AC-38 | **D-14b (O2)** : rapport d'évaluation de l'exposition (volume, nombre de bénéficiaires, risque de retrait indu, contrôle opérationnel possible, coût et risques d'une solution technique) livré ; **aucune implémentation O2** dans le dépôt sans validation écrite distincte | Revue du rapport ; `git diff --stat` sans fichier de retrait modifié | L0 |
 
 ## 9. Registre des décisions
 
@@ -381,6 +394,8 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | D-2 H-Money hors périmètre, aucun import | §1 | — | Copie indépendante du modèle | **Prise** |
 | **D-13** Environnements : dev = simulations ; staging/démo = simulations avec données fictives ; **production = simulations interdites** ; configuration prestataire absente en production ⇒ refus de paiement propre | §0 R11 | Production mal configurée qui simule (RK-14) ; démonstrations sur « production » arrêtées (RK-2) ; staging alimenté par de vraies données (RK-15) | Test sur la valeur de production ; D-15 ; staging à données fictives | **Prise** (28/11 14h46) |
 | **D-14** Gel conservateur des retraits d'origine non démontrée ; fonds ciblés et vérifiés non bloqués arbitrairement ; montants indéterminables isolés | §0 R12 ; annexe soldes historiques | Bloquer à tort des fonds réels ; laisser sortir des fonds fictifs | Modalité D-14b ci-dessous | **Prise** (28/11 14h46) |
+| **D-14b** Application du gel : **O1 immédiatement** (rapport lecture seule, procédure provisoire) ; **O2 après évaluation de l'exposition** (aucune implémentation dans cette mission) | §0 R13 ; annexe soldes historiques §4 | O1 sans blocage technique (RK-17) ; rapport incomplet (RK-18) | Appliquer O1 ; évaluer O2 | **Prise** (28/11 soir ; implémentation O2 : **non autorisée**) |
+| **D-15** Simulations : désactivées par défaut ; activation explicite en dev et staging/démo (données fictives) ; **interdites en production même avec activation** ; configuration absente/incohérente/ambiguë ⇒ échec sûr ; la valeur par défaut de `environment` ne suffit jamais | §0 R14 ; §6.3 a, a2 | Environnements habitués à la simulation par défaut (RK-16) ; production mal configurée (RK-14) | Appliquer en lot 2 avec test sur la valeur de production | **Prise** (28/11 soir) |
 | D-10 aucune fusion des têtes, aucun test H-Food modifié | annexe migrations | — | Appliquer | **Prise** |
 | D-5 libération immédiate des colis refusée | annexe Colis | — | Fenêtre de contestation (C-1) | **Prise** (durées : C-1, en attente) |
 
@@ -414,8 +429,6 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | CU-5 | Règlement des bénéficiaires congolais en USD : canal | Réglementaire | Après avis DEP-6 | **En attente** |
 | CU-6 | Devise historique des offres partenaires existantes | Offres sans devise | `unknown` ⇒ refus jusqu'à confirmation | **En attente** |
 | CU-7 | Traitement fiscal et réglementaire | Hors périmètre | Avis juridique (DEP-6) | **En attente** |
-| **D-14b** | Modalité du gel avant L5 : O1 opérationnelle (rapport lecture seule) ou O2 garde technique (code, validation séparée) | O1 dépend de la discipline humaine ; O2 est du code hors lot 2 | O1 immédiatement, O2 si l'exposition est chiffrée significative | **En attente** |
-| D-15 | Refus du fournisseur simulé sans drapeau explicite même si `environment` vaut « development » | Production mal configurée (RK-14) | Oui, à étudier dans le lot 2 | **En attente** |
 | LB-1..LB-7 | Comptes de démonstration ; source des relevés ; communication aux bénéficiaires ; retraits déjà versés ; double approbation ; annulation des soldes simulés ; date de bascule (annexe soldes) | Exposition financière ; bénéficiaires trompés | Voir annexe | **En attente** |
 | RC-1..RC-7 | Barème d'interrogation ; seuils d'alerte et `T_max` ; double approbation ; `T_hold_max` ; canaux d'alerte ; sémantique « introuvable » ; RPO/RTO | Écarts non résolus ; ressources bloquées | Valeurs proposées dans l'annexe | **En attente** |
 | D-3 | Ordonnanceur externe | Incertains résolus à la main (DEP-3) | À choisir avant L1/L6 | **En attente** |
@@ -425,7 +438,28 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | D-12 | Recette en conditions réelles | Non prouvé sans elle | Par le propriétaire, L6 | **En attente** |
 
 ### 9.3 Ce qui est requis avant tout lot
-Votre **validation écrite** pour chaque lot. Le **lot 2 n'est pas commencé** : D-13 et D-14 sont tranchées, mais le démarrage du lot 2 reste soumis à votre feu vert écrit.
+Votre **validation écrite** pour chaque lot. Le **lot 2 n'est pas commencé** : D-13, D-14, D-14b et D-15 sont tranchées, mais **aucun lot ne démarre sans autorisation écrite**, et **O2 n'est pas autorisé à l'implémentation**.
+
+### 9.4 Fiches des décisions D-13, D-14, D-14b, D-15
+| | **D-13 Environnements** | **D-14 Gel conservatoire** | **D-14b Application du gel** | **D-15 Activation des simulations** |
+|---|---|---|---|---|
+| **Choix retenu** | Dev : simulations ; staging/démo : simulations, données fictives ; production : simulations interdites ; prestataire absent en production ⇒ refus propre | Geler de façon conservatrice les retraits d'origine non démontrée ; ne pas bloquer arbitrairement les fonds ciblés et vérifiés ; isoler les montants indéterminables | **O1 immédiatement** ; **O2 : évaluation de l'exposition** seulement | Simulations désactivées par défaut ; activation explicite ; refus absolu en production ; échec sûr en cas d'ambiguïté |
+| **Justification** | Un paiement simulé ne doit jamais confirmer un service réel ni créer de fonds retirables | Protéger contre le retrait de fonds fictifs sans pénaliser des fonds réels prouvés | Obtenir une protection immédiate sans code ; ne décider un contrôle technique qu'après avoir chiffré l'exposition | La valeur par défaut `environment = development` est un échec ouvert ; la sécurité ne doit pas dépendre d'un oubli |
+| **Conséquences opérationnelles** | Démonstrations sur staging ; staging jamais restauré depuis la production sans anonymisation | Soldes présentés en vérifié / en vérification / simulé ; retraits partiels possibles | Rapport lecture seule avant chaque validation ; responsables nommés (DEP-9) ; journal des décisions ; données de lecture (DEP-8) | Dev/CI/démo doivent activer explicitement la simulation (RK-16) ; production : alerte A-9 si tentative |
+| **Conséquences techniques** | Lot 2 : refus 503 propre en production sans clés ; l'API démarre | Aucune au lot 2 ; grand livre `REAL`/`SIMULATED`/`LEGACY_UNVERIFIED` au lot 5 | Aucune (documentaire) ; O2 si décidé plus tard : changement de code séparé, validé par écrit | Lot 2 : suppression du déclenchement par absence de clé ; paramètre d'activation ; test de matrice |
+| **Limites** | « Données fictives » en staging n'est pas vérifiable par le code : repose sur la procédure et la séparation des bases (RK-15) | Le ciblage par objet est impossible pour les colis et les objets sans `checkout_id` : isolés en bloc | Un rapport n'est **pas** un blocage technique (RK-17) ; fiabilité limitée par la qualité des données (RK-18) | Le nom du paramètre n'est **pas** fixé (proposition : `payments_simulation_enabled`, booléen, défaut faux — à vérifier avec l'architecture existante) ; une valeur d'`environment` nouvelle (ex. staging) reste à définir |
+| **Statut** | Prise | Prise | Prise ; O2 implémentation **non autorisée** | Prise ; nom de variable **en attente** |
+| **Critères de vérification** | AC-31 | AC-32 ; LB-AC-1 à 10 | AC-37, AC-38 ; LB-AC-11, 12 | AC-35, AC-36 ; alertes A-9, A-10, A-12 |
+
+**Cohérence** : D-15 précise D-13 sans l'affaiblir (D-13 : production interdite ; D-15 : même avec paramètre d'activation). D-14b applique D-14 sans blocage arbitraire. AC-31 et AC-32 restent inchangés ; AC-35 à AC-38 les complètent. Dans AC-31, « simulation permise » (dev, staging) s'entend **sous activation explicite** (AC-35).
+
+### 9.5 Traçabilité décision → exigences
+| Décision | Règle | Critères | Risques | Dépendances | Annexes |
+|---|---|---|---|---|---|
+| D-13 | R11 | AC-31 | RK-2, RK-14, RK-15 | — | Alembic §5, soldes §5, réconciliation (A-9, A-10) |
+| D-14 | R12 | AC-32 | RK-5, RK-12 | DEP-1 (relevés) | Soldes historiques |
+| D-14b | R13 | AC-37, AC-38 | RK-5, RK-17, RK-18 | DEP-8, DEP-9 | Soldes historiques §4 |
+| D-15 | R14 | AC-35, AC-36 (+ AC-31) | RK-14, RK-16 | — | Réconciliation (A-9, A-10, A-12) |
 
 ## 10. Contraintes respectées dans ce document
 Aucun code, aucune migration, aucune configuration, aucun test modifiant des données (l'analyse du graphe Alembic a utilisé l'API de lecture sans base), aucun déploiement, aucune fusion. H-Food et H-Money non touchés. Le P1 n'est pas commencé. **Aucun lot ne démarre sans votre validation écrite.**

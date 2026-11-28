@@ -76,9 +76,18 @@ Retraits **déjà `paid`** pour des fonds S/U : consignés en `DISBURSED` hors `
 ## 4. Gel conservatoire ciblé (D-14)
 - **Principe** : la partie **démontrée** du solde reste retirable ; la partie non démontrée est **isolée**. Un solde se présente en trois lignes : **vérifié** / **en vérification** / **simulé** (+ **versé**).
 - **Avant le grand livre (lots 0 à 4)** : le ciblage est possible pour Shopping, Billets et Logement (marqueur `simulated` par commande/réservation via le lien checkout) ; il est **impossible** pour Colis et pour tout objet sans `checkout_id` : leur part est **isolée en bloc**. Il n'y a **pas** d'arrêt global des retraits : un bénéficiaire dont la part vérifiée est démontrée garde accès à cette part.
-- **Modalité d'application avant le lot 5 — non décidée (D-14b)** :
-  - **O1 — opérationnelle** : l'administrateur utilise le rapport d'audit en lecture seule (par bénéficiaire : vérifié / non démontré / inconnu) avant chaque validation de retrait ; il refuse ou met en attente la part non démontrée. Aucun code.
-  - **O2 — garde technique minimale** : dans les trois `request_payout`, le solde disponible n'inclut que les objets dont l'origine est démontrée. C'est un **changement de code**, à valider séparément ; il ne fait pas partie du lot 2 tant que vous ne l'avez pas décidé.
+- **Modalité d'application avant le lot 5 — décidée (D-14b, 28/11 soir) : O1 immédiatement, O2 après évaluation de l'exposition.**
+
+### 4.1 O1 — procédure opérationnelle provisoire (aucun code)
+1. **Rapport en lecture seule** (livrable du lot 0, données DEP-8) : par bénéficiaire et par service, trois lignes **vérifié / non démontré / inconnu** (+ versé), daté, avec empreinte du jeu de données ; relancé avant chaque série de validations. Règle « le moins privilégié en cas de doute » : tout montant non démontré est **non vérifié**.
+2. **Responsables** (à désigner par vous, DEP-9) : un *contrôleur* (lit le rapport et la demande de retrait), un *valideur* (autorise) différent du contrôleur au-dessus du seuil LB-5, un *archiviste* (conserve les pièces).
+3. **Contrôle avant chaque retrait** : le retrait est autorisé **au plus à hauteur de la part vérifiée** ; la part non vérifiée est **refusée ou mise en attente** avec motif écrit. La part **démontrée n'est pas bloquée arbitrairement**.
+4. **Traçabilité** : pour chaque décision, consigner date, bénéficiaire, montants par ligne, pièces justificatives (preuve prestataire, relevé), responsables ; conservation selon LB-5/RC-7.
+5. **Jamais de reclassement automatique** d'un montant incertain en disponible : le reclassement vers « vérifié » exige une preuve et un approbateur distinct (LB-AC-6).
+6. **Limite (RK-17)** : ce n'est **pas** un blocage technique ; un retrait validé hors procédure n'est pas empêché par le système. La procédure reste provisoire jusqu'au lot 5 et doit être **la plus courte possible**.
+
+### 4.2 O2 — évaluation ultérieure (aucune implémentation dans cette mission)
+Livrable : un **rapport d'évaluation** (lot 0) examinant : le **volume** de fonds concernés ; le **nombre** de bénéficiaires ; le **risque de retrait indu** (retraits `requested` en cours, fréquence) ; les **possibilités de contrôle opérationnel** (O1 suffit-il ?) ; le **coût et les risques** d'une garde technique (changement dans les trois `request_payout`, régression). Conclusion proposée au propriétaire ; **toute implémentation exige une validation écrite distincte** et n'entre pas dans le lot 2.
 - **Hypothèse à confirmer par le lot 0** : si aucun vrai prestataire n'a jamais été utilisé en production, la part vérifiée est nulle et tout est isolé ; le ciblage ne bloque alors « arbitrairement » aucun fonds vérifié car il n'y en a pas.
 - **Réconciliation** : l'isolement dure jusqu'à E3/E4 ; sortie par justification ou annulation, jamais par expiration.
 
@@ -105,9 +114,11 @@ Retraits **déjà `paid`** pour des fonds S/U : consignés en `DISBURSED` hors `
 | LB-AC-8 | Gel ciblé : sur un bénéficiaire ayant 100 vérifiés et 100 non démontrés, `retirables = 100` et 100 sont isolés (vérifié non bloqué) | Test |
 | LB-AC-9 | Aucun solde n'est repris en `REAL` automatiquement (recherche de tout chemin de code) | Test statique |
 | LB-AC-10 | Retraits `paid` historiques liés à S/U : liste d'exposition produite, aucune action automatique | Test |
+| LB-AC-11 | **O1** : la procédure écrite nomme contrôleur, valideur, archiviste ; un retrait ne dépasse pas la part vérifiée ; chaque décision est consignée avec ses pièces | Revue documentaire + essai sur jeu jetable |
+| LB-AC-12 | **O2** : le rapport d'évaluation couvre les cinq critères ; aucune implémentation sans validation écrite | Revue du rapport ; diff |
 
 ## 7. Dépendances et risques
 Dépend du grand livre (lot 1), des services branchés (lot 3), de l'audit (lot 0) ; relevés prestataire (DEP-1) ; **risque** : des bénéficiaires croient détenir des fonds réels (communication à prévoir, LB-3) ; **risque** : argent réel déjà versé pour des paiements fictifs (exposition, LB-4) ; **risque** : classification erronée vers un espace trop favorable (atténué par « le moins privilégié en cas de doute » et la double approbation).
 
 ## 8. Décisions attendues (registre §9 du blueprint)
-LB-1 liste des comptes de démonstration/test (classe D) ; LB-2 source des relevés prestataire ; LB-3 communication aux bénéficiaires ; LB-4 traitement des retraits déjà versés contre des fonds non démontrés ; LB-5 seuil et approbateurs de la double approbation ; LB-6 politique d'annulation des soldes simulés ; LB-7 date de bascule ; **D-14b** modalité du gel avant le lot 5 (O1 ou O2).
+LB-1 liste des comptes de démonstration/test (classe D) ; LB-2 source des relevés prestataire ; LB-3 communication aux bénéficiaires ; LB-4 traitement des retraits déjà versés contre des fonds non démontrés ; LB-5 seuil et approbateurs de la double approbation ; LB-6 politique d'annulation des soldes simulés ; LB-7 date de bascule ; (D-14b est **tranchée** : O1 immédiatement, O2 = évaluation seulement ; voir §4.)
