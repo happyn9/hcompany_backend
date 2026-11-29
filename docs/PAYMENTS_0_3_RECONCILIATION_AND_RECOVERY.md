@@ -55,7 +55,7 @@ Un callback seul ne suffit pas (il peut être forgé ou rejoué) ; une interroga
 5. **Après reprise** : rapport d'incident listant intents résolus, écarts, montants en `needs_review`.
 
 ## 6. Exécution et verrous
-- Travaux planifiés par un ordonnanceur externe (D-3, DEP-3) avec **battement de cœur** (alerte si absent).
+- Travaux planifiés par un ordonnanceur externe (D-3, DEP-3) avec **battement de cœur** (alerte si absent). **Échéance** : D-3 est à décider **avant L5** (premier besoin réel : libération automatique des colis) ; la réconciliation périodique en dépend dès L6 ; L1 n'en a pas besoin ; en L3, l'expiration des intents et `T_hold_max` peuvent être évalués à la demande (à confirmer).
 - Une ligne d'intent est traitée par un seul travailleur à la fois : PostgreSQL `SELECT … FOR UPDATE SKIP LOCKED` ; SQLite (tests) : bail avec compare-and-set.
 - Chaque tentative est consignée (horodatage, résultat brut résumé, décision) dans une table de tentatives en ajout seul.
 - **Aucun travail de reprise ne confirme ou ne rejette sans satisfaire §1.**
