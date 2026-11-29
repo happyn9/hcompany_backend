@@ -1,6 +1,6 @@
 # Mission 0.3 — Carte des dépendances entre décisions et lots
 
-**Statut : DOCUMENT D'AUDIT du 29/11/2026, corrigé le 29/11 (blueprint v2.4). Documentation uniquement. Ne décide rien, n'autorise aucun lot.**
+**Statut : DOCUMENT D'AUDIT du 29/11/2026, corrigé le 29/11 (référence : blueprint v2.5). Documentation uniquement. Ne décide rien, n'autorise aucun lot.**
 Les liens sont **extraits de la colonne « Dépendances » de la matrice** (`PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md`), pas ajoutés après coup.
 
 ## 1. Décisions à fermer avant chaque lot (classe Bloquante ou Préalable)
@@ -10,12 +10,14 @@ Les liens sont **extraits de la colonne « Dépendances » de la matrice** (`PAY
 | **L2** blocage du simulé | **D-15-NOM** (Bloquante) ; **RC-5** (canal d'alerte minimal ; Sentry sans DSN est inactif : à confirmer) | Lot autonome : aucune migration ; **aucune variable de production à modifier** (défaut faux) ; **ne produit aucun inventaire de fonds** (responsabilité de L0) ; ne dépend d'aucune décision de L0 ni de L1 |
 | **L1** socle dormant | **M-1**, **M-2** (Bloquantes) ; **M-4** (Préalable) ; **M-5** (Dépendance externe : information) | D-11 **n'est pas** nécessaire pour L1 si l'interface est indépendante du prestataire (à confirmer) |
 | **L3** services sur l'intent | RC-4 ; D-6 ; **C-2a** (preuves **collectées**, qui ne libèrent rien) ; C-5 (si E-2 est collectée) ; C-7 (si photos) | Dépend aussi de L1 ; paramètres colis issus de L0 |
-| **L4** partenaires | **P-7** (Bloquante : la **règle** doit être décidée **avant** L4 ; la décision ne dépend pas de L4) ; P-1, P-3, P-4, P-5 ; CU-1 (champ marché) ; CU-6 | Dépend de L1 ; liste issue de L0. **L4 ne nécessite pas de prestataire réel** : une interface indépendante (L1) et le fournisseur simulé hors production suffisent. D-11 et DEP-1 ne conditionnent que l'**activation effective** d'un accès payant en production (dépendance conditionnelle) |
+| **L4** partenaires | **P-7** (Bloquante : la **règle** doit être décidée **avant** L4 ; la décision ne dépend pas de L4) ; P-1, P-3, P-4, P-5 ; **CU-1 étape A** (structure et champ marché des offres : **aucun prestataire réel requis**) ; CU-6 | Dépend de L1 ; liste issue de L0. **L4 ne nécessite pas de prestataire réel** : une interface indépendante (L1) et le fournisseur simulé hors production suffisent. D-11 et DEP-1 ne conditionnent que l'**activation effective** d'un accès payant en production (dépendance conditionnelle) |
 | **L5** grand livre actif | **C-1**, **LB-5** (Bloquantes) ; **C-2b** (seuils de **validation financière**), C-3, C-4, C-8, C-9 ; CU-3 ; CU-7 (Zambie) ; LB-1, LB-2, LB-3, LB-4, LB-6, LB-7 ; RC-3 ; RC-7 ; D-3 | Dépend de L1 et L3 ; O2-IMPL à décider avant (sa valeur disparaît à la livraison de L5) |
-| **L6** remboursements réels, réconciliation, RDC | D-11, D-12 ; CU-2, CU-5 ; CU-7 (RDC) ; RC-1, RC-2, RC-6 ; CU-1 (RDC) ; **P-6 (différable : à clore avant l'autorisation de L6 ; rappels manuels sans prérequis, prélèvement conditionné par D-11 et DEP-1)** ; CU-4 (différable, avant L6) | Dépend de L5 et d'un prestataire réel (DEP-1) |
+| **L6** remboursements réels, réconciliation, RDC | D-11, D-12 ; CU-2, CU-5 ; CU-7 (RDC) ; RC-1, RC-2, RC-6 ; **CU-1 étape B** (ouverture effective de la RDC) ; **P-6 (différable : à clore avant l'autorisation de L6 ; rappels manuels sans prérequis, prélèvement conditionné par D-11 et DEP-1)** ; CU-4 (différable, avant L6) | Dépend de L5 et d'un prestataire réel (DEP-1) |
 | **L7** clôture | aucune bloquante ; différables à clore : M-3, C-6 | Dépend de L3 à L6. **D-9 n'est pas une condition de L7** : sa seule décision (confirmer l'exclusion de l'automatisation) est à prendre avant L5, sans dépendre de D-11, CU-5 ni CU-7 |
 
-**Différables (7)** et échéance unique, identique dans les trois livrables : M-3 (avant L7, planification) ; P-2 (avant la première échéance de revue) ; **P-6 (à clore avant l'autorisation de L6)** ; C-6 (avant L7) ; CU-4 (avant L6) ; **D-9 (confirmation de l'exclusion avant L5 ; aucune clôture avant L7)** ; **D-3 : avant L5** (premier besoin réel : libération automatique des colis ; L1 n'en a pas besoin, L3 peut évaluer à la demande — à confirmer ; réutilisé par L6) ; O2-IMPL (avant L5, après le rapport d'évaluation).
+**Différables (7)** et échéance unique, identique dans les trois livrables : M-3 (avant L7, planification) ; P-2 (avant la première échéance de revue) ; **P-6 (à clore avant l'autorisation de L6)** ; C-6 (avant L7) ; CU-4 (avant L6) ; **D-9 (confirmation de l'exclusion avant L5 ; aucune clôture avant L7)** ; O2-IMPL (avant L5, après le rapport d'évaluation).
+
+**D-3 n'est pas différable** : c'est une **Dépendance externe** (ordonnanceur), échéance **avant L5** (premier besoin réel : libération automatique des colis ; L1 n'en a pas besoin, L3 peut évaluer à la demande — à confirmer ; réutilisé par L6).
 
 **Trois choses distinctes à ne pas confondre (O1)** : (1) l'**inventaire des fonds** = rapport en lecture seule, produit par **L0 uniquement** ; (2) la **procédure opérationnelle** O1 = documentaire, **non encore applicable** : elle exige le rapport de L0, les responsables (DEP-9) et le seuil LB-5. **Dans l'attente du rapport, aucun inventaire n'est supposé réalisé** : la protection conservatoire D-14 reste applicable (un retrait n'est validé que pour la part dont l'origine est démontrée par pièce individuelle consignée ; à défaut, il est mis en attente avec motif — modalités à confirmer par vous) ; (3) les **contrôles techniques éventuels** = O2 : évaluation dans L0, **aucune implémentation autorisée**, caduque à la livraison de L5.
 
@@ -90,8 +92,8 @@ Les liens sont **extraits de la colonne « Dépendances » de la matrice** (`PAY
 |---|---|
 
 | **L0** | C-1, C-2b, C-3, C-9, CU-6, LB-1, LB-4, LB-7, O2-IMPL, P-1, P-3, RC-4 |
-| **D-11** | CU-1, CU-2, CU-5, D-12, LB-2, RC-1, RC-6 |
-| **CU-7** | CU-1, CU-2, CU-3, CU-4, CU-5, LB-4 |
+| **D-11** | CU-2, CU-5, D-12, LB-2, RC-1, RC-6 |
+| **CU-7** | CU-2, CU-3, CU-4, CU-5, LB-4 |
 | **DEP-1** | CU-2, D-11, LB-2, RC-1, RC-6 |
 | **P-3** | CU-6, P-1, P-2, P-5, P-7 |
 | **C-3** | C-1, C-2b, C-4, C-9 |
@@ -125,7 +127,7 @@ Les liens sont **extraits de la colonne « Dépendances » de la matrice** (`PAY
 | C-7 | C-1, C-2a | — |
 | C-8 | C-1, C-5 | — |
 | C-9 | C-3, L0 | — |
-| CU-1 | CU-2, CU-7, D-11 | — |
+| CU-1 | — | CU-2, CU-7, D-11 (conditionnelle) |
 | CU-2 | CU-7, D-11, DEP-1 | — |
 | CU-3 | CU-4, CU-7 | — |
 | CU-4 | CU-3, CU-7 | — |
@@ -163,6 +165,7 @@ Les liens sont **extraits de la colonne « Dépendances » de la matrice** (`PAY
 |---|---|---|
 | P-6 | D-11, DEP-1 | Le **prélèvement automatique** seulement ; les rappels manuels n'exigent aucun prestataire réel |
 | P-7 | D-11, DEP-1 | L'**activation effective** d'un accès payant en production seulement ; ni la décision de la règle, ni la livraison de L4 (interface indépendante + fournisseur simulé hors production) |
+| CU-1 | D-11, CU-2, CU-7 | **Réelles pour l'étape B** (ouverture effective de la RDC, avant L6) ; **ne bloquent pas l'étape A** (champ marché, avant L4) |
 | D-9 | D-11, CU-5, CU-7 | Une **automatisation future** des versements (hors Mission 0.3) ; ni la confirmation de l'exclusion, ni le régime manuel conservé |
 
 ## 6. Dépendances externes, regroupées par fournisseur

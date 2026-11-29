@@ -1,6 +1,6 @@
 # Mission 0.3 — État de préparation avant développement
 
-**Statut : DOCUMENT D'AUDIT du 29/11/2026, corrigé deux fois le 29/11 (cohérence ; blueprint v2.5 ; commits antérieurs `1302550`, `b37d357`, `7fbf26d`). Documentation uniquement : aucun code, aucune migration, aucune configuration, aucun déploiement, aucune fusion, aucun test modifiant des données. H-Food et H-Money hors périmètre.**
+**Statut : DOCUMENT D'AUDIT du 29/11/2026, corrigé deux fois le 29/11 (cohérence ; blueprint v2.5 ; commits antérieurs `1302550`, `b37d357`, `7fbf26d`, `5dde7f9`). Documentation uniquement : aucun code, aucune migration, aucune configuration, aucun déploiement, aucune fusion, aucun test modifiant des données. H-Food et H-Money hors périmètre.**
 **Ce document n'autorise aucun lot. Il ne décide rien à la place du propriétaire. Aucun lot ne démarre sans votre autorisation écrite distincte.**
 
 Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complète), `PAYMENTS_0_3_DECISION_DEPENDENCY_MAP.md` (dépendances).
@@ -24,9 +24,9 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 | **L2** blocage du simulé | **Non** | **D-15-NOM** ; **RC-5** (canal d'alerte minimal ; Sentry inactif sans DSN, état en production à confirmer). **Aucun inventaire de fonds dans L2** (responsabilité de L0) |
 | **L1** socle dormant | **Non** | **M-1, M-2, M-4, M-5** |
 | **L3** services sur l'intent | **Non** | L1 ; RC-4, D-6, **C-2a** (preuves collectées), C-5 et C-7 selon les preuves retenues |
-| **L4** partenaires | **Non** | L1 ; **P-7** (règle), P-1, P-3, P-4, P-5, CU-1, CU-6 ; liste issue de L0. **Pas de prestataire réel requis** (interface indépendante de L1 + fournisseur simulé hors production) |
+| **L4** partenaires | **Non** | L1 ; **P-7** (règle), P-1, P-3, P-4, P-5, **CU-1 étape A** (structure et champ marché des offres), CU-6 ; liste issue de L0. **Pas de prestataire réel requis** (interface indépendante de L1 + fournisseur simulé hors production) |
 | **L5** grand livre actif | **Non** | L1, L3 ; **C-1, LB-5** ; **C-2b**, C-3, C-4, C-8, C-9 ; confirmation de l'exclusion de D-9 ; CU-3, CU-7 (Zambie) ; LB-1 à LB-4, LB-6, LB-7 ; RC-3, RC-7 ; **D-3 (ordonnanceur : premier besoin réel en L5)** |
-| **L6** remboursements, réconciliation, RDC | **Non** | L5 ; prestataire réel (D-11, DEP-1) ; D-12 ; CU-2, CU-5, CU-7 (RDC) ; RC-1, RC-2, RC-6 ; **P-6 et CU-4 (différables, à clore avant l'autorisation de L6)** |
+| **L6** remboursements, réconciliation, RDC | **Non** | L5 ; prestataire réel (D-11, DEP-1) ; D-12 ; CU-2, CU-5, CU-7 (RDC) ; RC-1, RC-2, RC-6 ; **CU-1 étape B** (ouverture effective de la RDC) ; **P-6 et CU-4 (différables, à clore avant l'autorisation de L6)** |
 | **L7** clôture | **Non** | L3 à L6 ; M-3, C-6 à clore (D-9 n'est **pas** une condition de L7) |
 
 ## 3. Décisions pouvant être différées (avec justification)
@@ -58,7 +58,8 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 7. **D-15-NOM** : valider ou remplacer `payments_simulation_enabled` (proposition seulement).
 8. **P-6** : confirmez-vous l'échéance « avant l'autorisation de L6 » ?
 9. **C-2** : confirmez-vous la distinction C-2a (collecte, L3) / C-2b (seuils de libération, L5), C-2 restant un intitulé général ?
-10. **D-3** : confirmez-vous que l'ordonnanceur est requis **avant L5** (et non avant L1) ?
+10. **D-3** : confirmez-vous que l'ordonnanceur est requis **avant L5** (et non avant L1) ? Il reste classé **Dépendance externe**, pas différable.
+11. **CU-1** : validez-vous la **scission proposée** en CU-1a (structure et champ marché, avant L4) et CU-1b (ouverture effective de la RDC, avant L6) ? Les identifiants ne sont créés qu'après votre accord.
 
 ## 6. Incohérences documentaires
 | # | Incohérence | Traitement |
@@ -78,7 +79,7 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 | I-M | P-7 : dépendance à D-11 et DEP-1 non explicite ; besoin d'un prestataire réel en L4 non précisé | **Corrigé** : règle décidable sans prestataire ; prestataire requis seulement pour l'activation payante en production |
 | I-N | Écart L0 / extraction : liste des décisions alimentées par L0 incluait P-4 sans lien extrait | **Corrigé** : liste alignée sur les liens extraits (12) |
 | I-O | Cycle artificiel P-7 → L4 → P-7 ; dépendances de D-9 et P-6 bloquantes à tort ; D-3 : échéances discordantes (L1/L6 vs L5) ; C-2 traité comme nœud unique ; formulation O1 « immédiate » ; titre « version 2.1 » | **Corrigés** (§6.2) |
-| I-P | **Reste à examiner (non corrigé, hors demande)** : CU-1 dépend de D-11/CU-2 pour l'ouverture de la RDC alors que sa décision (champ marché) est attendue avant L4 : même logique de dépendance conditionnelle possible | **Ouvert** : à confirmer par vous |
+| I-P | CU-1 mêlait la structure du champ marché (avant L4) et l'ouverture effective de la RDC (L6) | **Corrigé** : étapes A et B distinguées ; dépendances D-11, CU-2, CU-7 conservées pour B, non bloquantes pour A (§6.3) |
 
 
 ### 6.1 Tableau avant / après (corrections du 29/11, revue de cohérence)
@@ -102,6 +103,13 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 | 5 | O1 | Blueprint : « la procédure O1 s'applique immédiatement », « O1 immédiatement » (laisse croire que rapport et procédure existent) | Reformulé : **L0 produit le rapport** ; **DEP-9 et LB-5 conditionnent l'application** ; **O2 : évaluation sans implémentation** ; **D-14 reste applicable dans l'attente du rapport**, sans prétendre que l'inventaire est réalisé |
 | 6 | P-6 | Dépendance à D-11/DEP-1 unique | **Conditionnelle** : rappels manuels sans prestataire réel ; prélèvement conditionné par D-11 et DEP-1 |
 | 7 | Titre du blueprint | « version 2.1 » dans le titre, v2.4 dans le statut | Titre et statut : **v2.5** |
+
+### 6.3 Tableau avant / après (passe finale)
+| # | Sujet | Avant | Après |
+|---|---|---|---|
+| 1 | Références de version | Matrice et carte : « blueprint v2.4 » ; blueprint v2.5 | Les quatre documents désignent le **blueprint v2.5** comme référence actuelle ; dates, commits et historiques inchangés |
+| 2 | D-3 | Citée dans la phrase « Différables (7) » de la carte (8 éléments énumérés) | Retirée de la liste des différables ; **D-3 reste Dépendance externe**, échéance **avant L5** ; 6 / 25 / 7 / 11 = 49 |
+| 3 | CU-1 | Une seule échéance et des dépendances D-11, CU-2, CU-7 présentées comme bloquantes pour L4 | **Étape A** (structure, champ marché, avant L4 ; aucun prestataire requis) ; **étape B** (ouverture effective de la RDC, avant L6 ; D-11, CU-2, CU-7 conservées). Scission **CU-1a/CU-1b proposée**, identifiants non créés, classe inchangée (Préalable) |
 
 ## 7. Vérifications documentaires
 | Vérification | Résultat |
@@ -127,9 +135,9 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 | **S1** faits à obtenir (parallèle) | — | M-5 (pooler) ; ordonnanceur ; sauvegardes ; shortlist de prestataires ; démarrage de l'avis juridique | Propriétaire, hébergeur, conseil (à confirmer) | Annexes Alembic, réconciliation | — |
 | **S2** avant L1 | M-1, M-2, M-4, M-5 | — | Propriétaire | Annexe Alembic | **L1** |
 | **S3** avant L3 | RC-4, D-6, **C-2a** (preuves collectées), C-5/C-7 selon retenue | Données L0 colis | Propriétaire | Annexe Colis | **L3** |
-| **S4** avant L4 | P-7 (règle), P-1, P-3, P-4, P-5, CU-1, CU-6 | Liste des partenaires et devises (L0) ; **pas de prestataire réel nécessaire** | Propriétaire | Annexes partenaires, devises | **L4** |
+| **S4** avant L4 | P-7 (règle), P-1, P-3, P-4, P-5, **CU-1 étape A**, CU-6 | Liste des partenaires et devises (L0) ; **pas de prestataire réel nécessaire** | Propriétaire | Annexes partenaires, devises | **L4** |
 | **S5** avant L5 | C-1, **C-2b**, C-3, C-4, C-8, C-9, CU-3, CU-7 (Zambie), LB-1 à LB-4, LB-6, LB-7, RC-3, RC-7, **D-3**, O2-IMPL ; confirmation de l'exclusion de D-9 | Rapport d'exposition (L0) ; relevés prestataire | Propriétaire, comptable, conseil (à confirmer) | Annexes Colis, soldes, réconciliation | **L5** |
-| **S6** avant L6 | D-11, D-12, CU-2, CU-5, CU-7 (RDC), RC-1, RC-2, RC-6 ; différables **P-6**, CU-4 | Accès prestataire réel ; avis RDC | Propriétaire, prestataire, conseil (à confirmer) | Blueprint, devises | **L6** |
+| **S6** avant L6 | D-11, D-12, CU-2, CU-5, CU-7 (RDC), **CU-1 étape B**, RC-1, RC-2, RC-6 ; différables **P-6**, CU-4 | Accès prestataire réel ; avis RDC | Propriétaire, prestataire, conseil (à confirmer) | Blueprint, devises | **L6** |
 | **S7** avant L7 | M-3, C-6 | — | Propriétaire | Blueprint | **L7** |
 
 Principe : **L2 (autonome) et L0 (lecture seule) peuvent précéder tout le reste** ; ils minimisent les retours en arrière en fournissant les données dont dépendent les décisions de L3 à L5.
