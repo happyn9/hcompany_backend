@@ -1,6 +1,6 @@
 # Mission 0.3 — Blueprint de sécurisation des paiements et des flux financiers (version 2.1)
 
-**Statut : PROPOSITION, version 2.2 du 28/11/2026 (architecture v2 validée comme base ; D-13, D-14, D-14b et D-15 tranchées). Aucun développement, aucune migration, aucun déploiement, aucune fusion. En attente de validation écrite avant le premier lot.**
+**Statut : PROPOSITION, version 2.4 du 29/11/2026 (architecture v2 validée comme base ; D-13, D-14, D-14b et D-15 tranchées). Aucun développement, aucune migration, aucun déploiement, aucune fusion. En attente de validation écrite avant le premier lot.**
 Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, réserves, règles de change, grand livre), Flutter/Rafiki, variables de production.
 
 **Documents liés (annexes de ce blueprint)**
@@ -26,6 +26,7 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | **v2.1 (28/11 soir)** | v2 **validée comme base d'architecture**. **D-13** (environnements) et **D-14** (gel conservateur des retraits) **tranchées** → règles R11, R12. Trois annexes ajoutées (Alembic isolé, soldes historiques, réconciliation). §9 réécrit en **registre des décisions** (prise / en attente). Risques RK-14, RK-15 ; critères AC-31 à AC-34. Aucun développement autorisé |
 | **v2.2 (28/11 nuit)** | **D-14b** (gel : O1 immédiatement, O2 = évaluation seulement) et **D-15** (simulations désactivées par défaut, activation explicite, refus absolu en production) **tranchées** → règles R13, R14. Critères AC-35 à AC-38 ajoutés (AC-31 et AC-32 inchangés). Risques RK-14 précisé, RK-16 à RK-18 ; dépendances DEP-8, DEP-9 ; §9 complété (fiches de décision et traçabilité). Lot 2 : activation explicite, L2-4 reformulé. Documentation uniquement |
 | **v2.3 (29/11)** | Audit de clôture des décisions : matrice, carte des dépendances, état de préparation. **P-7** (Partner Hub) ajoutée au registre ; recommandation CU-3 reformulée (aucune devise comptable imposée sans justification) ; identifiants `CG-P1` à `CG-P5` dans l'annexe Colis. **Aucune décision prise par ce document** |
+| **v2.4 (29/11)** | Corrections de cohérence : rapport O1 attribué à **L0 seul** (point f retiré du lot 2) ; D-9 : exclusion de la Mission 0.3 proposée (à confirmer) ; P-6 : échéance « avant l'autorisation de L6 » ; P-7 : dépendance à D-11/DEP-1 précisée (L4 sans prestataire réel) ; C-2 scindée en C-2a (collecte, L3) et C-2b (seuils, L5) ; grappes G1 à G4 détaillées dans la carte des dépendances. **Aucune décision prise** |
 
 ## 0. Règles et décisions intégrées
 
@@ -273,9 +274,8 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | c | Les cinq appels traduisent « indisponible » en **503** avec libération des ressources (déjà prévue par leur branche d'échec) | `shopping/routers/buyer.py` 54-58 ; `transport/routers/public.py` 123-127 ; `transport/cargo.py` 380-386 ; `lodging/routers/guest.py` 51-55 ; `routers/partners.py` 1081-1088 |
 | d | **Partenaires : honnêteté de l'état** — un paiement `failed`/indisponible ne renvoie plus 201 et la page n'affiche plus « Paiement confirmé » (sans cela, le lot 2 ferait croire à tous les partenaires qu'ils ont payé : PA-4) | `partners.py` 1038-1088 ; site `pages/Payment.jsx` 248-249, 357 |
 | e | Pas d'échec de démarrage en production sans clés (cela arrêterait toute l'API) : mode « paiements indisponibles » seulement | `config.py` : aucun changement bloquant |
-| f | Script d'audit **lecture seule** des fonds simulés déjà créés (X-1) | `scripts/` (nouveau, lecture seule) |
 
-**Hors lot 2** : grand livre, retraits (X-1 reste ouvert jusqu'au lot 5), intents, nouvelles tables, partenaires/accès, colis (libération), multidevise.
+**Hors lot 2** : **inventaire des fonds existants et rapport O1 (responsabilité de L0, lecture seule)**, grand livre, retraits (X-1 reste ouvert jusqu'au lot 5), intents, nouvelles tables, partenaires/accès, colis (libération), multidevise.
 **Mesure opérationnelle associée (D-14 et D-14b, tranchées ; pas du code)** : tant que le lot 5 n'est pas livré, **la procédure O1 s'applique immédiatement** (annexe soldes historiques §4) : rapport en lecture seule par bénéficiaire, procédure provisoire interdisant le retrait des seuls montants non vérifiés, sans bloquer arbitrairement les montants démontrés. **O2** : évaluation de l'exposition seulement ; **aucune implémentation** n'est comprise dans le lot 2 ni autorisée par cette mission. Un rapport en lecture seule n'est **pas** un blocage technique : la protection repose sur la procédure et ses responsables (RK-17).
 
 **Critères d'acceptation du lot 2**
@@ -298,7 +298,7 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 
 | Lot | Contenu | Critères d'acceptation (IDs) | Tests clés | Point de validation |
 |---|---|---|---|---|
-| **L0** Audit et décisions (lecture seule) | Requêtes d'audit des données existantes (fonds simulés/non vérifiés, retraits déjà payés, partenaires abonnés, durées et valeurs des colis, offres sans devise) ; fixation des paramètres ; réponses aux décisions §9 | AC-21 | Aucun (lecture) | Rapport chiffré validé par vous |
+| **L0** Audit et décisions (lecture seule) | **Seul producteur du rapport O1** (inventaire des fonds par bénéficiaire : vérifié / non démontré / inconnu, ex-point f du lot 2, X-1) et du rapport d'évaluation O2 ; requêtes d'audit des données existantes (fonds simulés/non vérifiés, retraits déjà payés, partenaires abonnés, durées et valeurs des colis, offres sans devise) ; fixation des paramètres ; réponses aux décisions §9 | AC-21 | Aucun (lecture) | Rapport chiffré validé par vous |
 | **L1** Socle dormant | `app/payments/` + environnement Alembic séparé + fournisseur simulé hors production ; **non branché** aux services | AC-09, 10, 11, 12, 13, 14, 15, 16, 30 ; MIG-1 à 7 ; FX-1, 3, 7 | Machine d'états, callbacks, idempotence, grand livre, migration up/down, tests H-Food inchangés | Code dormant revu ; confirmation que les tests H-Food passent sans modification |
 | **L3** Services sur l'intent | Colis, Billets, Shopping, Logement : intents, gestionnaires, 202, attente/polling côté site ; **Colis : `deliver` ne libère plus** (fonds conservés en attendant L5, échec sûr) | AC-01 à 03, 17, 18, 19, 24 | Matrice production, concurrence PG, incertain, expiration colis, annonce à 0 | Parcours de bout en bout en recette simulée hors production |
 | **L4** Partenaires | Octrois d'accès, bascule transitoire, activation payante liée au paiement confirmé, offres gratuites explicites, marché/devise des offres | AC-06, 07, 27 ; PT-1 à 9 ; FX-2, 6 | Bascule sans perte (comptage), paiement simulé, essai unique, autorisation admin | Liste des partenaires et conversions validée par vous |
@@ -416,10 +416,10 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | P-3 | Qui valide la liste et chaque conversion | Conversions injustifiées | Le propriétaire | **En attente** |
 | P-4 | Durée et périmètre de l'essai (aujourd'hui 7 jours) | Essais répétés | Essai unique, 7 jours | **En attente** |
 | P-5 | Qui peut accorder une autorisation administrative | Accès sans paiement | Rôle restreint, motif obligatoire | **En attente** |
-| P-6 | Renouvellements : rappels manuels ou prélèvement | Expiration silencieuse | Rappels manuels d'abord | **En attente** |
-| P-7 | **(identifiée par l'audit du 29/11)** Plans Standard/Pro et fonctions « Premium » du Partner Hub activés par un administrateur sans paiement : dans ou hors périmètre, et règle | Accès payant sans paiement confirmé (R3/R4 non couvertes pour ce module) | Soumettre ces activations à R3/R4 avec reprise transitoire ; à arbitrer | **En attente** |
+| P-6 | Renouvellements : rappels manuels ou prélèvement | Expiration silencieuse | Rappels manuels d'abord ; à clore avant l'autorisation de L6 (prélèvement : D-11) | **En attente** |
+| P-7 | **(identifiée par l'audit du 29/11)** Plans Standard/Pro et fonctions « Premium » du Partner Hub activés par un administrateur sans paiement : dans ou hors périmètre, et règle | Accès payant sans paiement confirmé (R3/R4 non couvertes pour ce module) | Soumettre ces activations à R3/R4 avec reprise transitoire ; à arbitrer ; L4 sans prestataire réel (interface indépendante) ; D-11 et DEP-1 requis seulement pour l'activation payante en production | **En attente** |
 | **C-1** | Durées de contestation par catégorie/palier (après données L0) | Trop court : litiges ; trop long : trésorerie des agences (RK-10) | Aucune valeur par défaut ; rien libéré tant que non fixé | **En attente** |
-| C-2 | Seuils de valeur et preuves par palier | Fraude vs friction | Preuves E-1..E-6 par palier | **En attente** |
+| C-2 | **C-2a** (L3) preuves collectées ; **C-2b** (L5) seuils de valeur et preuves conditionnant la libération | Fraude vs friction | Preuves E-1..E-6 par palier ; seuils après L0 | **En attente** |
 | C-3 | SLA de réponse de l'agence et délai de décision admin | Dossiers bloqués | À fixer après L0 | **En attente** |
 | C-4 | Retour à l'expéditeur et frais | Litiges de coûts | À fixer | **En attente** |
 | C-5 | SMS au destinataire (coût, prestataire DEP-7) | Preuve E-2 indisponible | Oui si prestataire disponible | **En attente** |
@@ -438,7 +438,7 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | RC-1..RC-7 | Barème d'interrogation ; seuils d'alerte et `T_max` ; double approbation ; `T_hold_max` ; canaux d'alerte ; sémantique « introuvable » ; RPO/RTO | Écarts non résolus ; ressources bloquées | Valeurs proposées dans l'annexe | **En attente** |
 | D-3 | Ordonnanceur externe | Incertains résolus à la main (DEP-3) | À choisir avant L1/L6 | **En attente** |
 | D-6 | Logement « sur demande » | Réservation payante à 0 | Flux « demander un prix » | **En attente** |
-| D-9 | Versement automatique | Risque réglementaire | Versement manuel avec preuve (hors mission) | **En attente** |
+| D-9 | Versement automatique : **exclusion de la Mission 0.3 proposée** (choix documentaire) | Risque réglementaire ; blanc dans le registre si non confirmée | Versement manuel avec preuve (régime de L5 et L6) ; confirmation de l'exclusion avant L5 | **En attente** (confirmation) |
 | D-11 | Choix du prestataire de paiement | Aucune preuve réelle (DEP-1) | À fixer par le propriétaire | **En attente** |
 | D-12 | Recette en conditions réelles | Non prouvé sans elle | Par le propriétaire, L6 | **En attente** |
 
