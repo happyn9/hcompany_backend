@@ -16,11 +16,11 @@ Décision du propriétaire : **la libération automatique des fonds immédiateme
 | Modèle de référence existant côté **Billets** : fenêtre de litige (de l'heure de départ à `release_hours` = 12 h par défaut), libération automatique à l'issue, ouverture par le voyageur, arbitrage admin (`refund` total ou partiel, ou `release`) | `transport/services.py` 28, 302-305, 326 ; `routers/public.py` 175-182 ; `routers/admin.py` 124-140 |
 
 ## 2. Principes
-- **C-1** Aucun fonds de colis n'est libéré à la simple saisie du code : la livraison **démarre** une fenêtre.
-- **C-2** La preuve de livraison **n'est pas** la preuve de conformité : la contestation reste possible pendant la fenêtre.
-- **C-3** Le paramétrage de la fenêtre n'a **aucune valeur par défaut** : tant que le propriétaire ne l'a pas fixé, **rien n'est libéré** (échec sûr : les fonds restent en séquestre).
-- **C-4** Les fonds libérés restent soumis aux règles de retrait (grand livre, provenance non simulée).
-- **C-5** Les durées, seuils et preuves requises sont des **paramètres administrables** (mécanisme de réglages existant, `get_float`), pas des constantes.
+- **CG-P1** Aucun fonds de colis n'est libéré à la simple saisie du code : la livraison **démarre** une fenêtre.
+- **CG-P2** La preuve de livraison **n'est pas** la preuve de conformité : la contestation reste possible pendant la fenêtre.
+- **CG-P3** Le paramétrage de la fenêtre n'a **aucune valeur par défaut** : tant que le propriétaire ne l'a pas fixé, **rien n'est libéré** (échec sûr : les fonds restent en séquestre).
+- **CG-P4** Les fonds libérés restent soumis aux règles de retrait (grand livre, provenance non simulée).
+- **CG-P5** Les durées, seuils et preuves requises sont des **paramètres administrables** (mécanisme de réglages existant, `get_float`), pas des constantes.
 
 ## 3. Contraintes opérationnelles à analyser avant de fixer une durée
 
@@ -95,7 +95,7 @@ Colonnes : état du **colis** (service), du **paiement** (intent), de la **compt
 2. Colis `delivered` avec le niveau de preuve exigé pour son palier.
 3. Fenêtre écoulée **ou** confirmation conforme explicite (libération anticipée).
 4. Aucun litige ouvert, aucun gel administratif.
-5. Paramètres de fenêtre **configurés** (principe C-3).
+5. Paramètres de fenêtre **configurés** (principe CG-P3).
 6. Libération idempotente : au plus une écriture `release` par colis (unicité en base).
 
 ## 9. Critères d'acceptation

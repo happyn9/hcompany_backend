@@ -13,6 +13,9 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | `docs/PAYMENTS_0_3_ALEMBIC_ISOLATED_ENV_ANALYSIS.md` | Analyse technique de l'environnement Alembic indépendant (PostgreSQL, tables de version, déploiements, sauvegardes, restaurations, tests ; comparaison avec la fusion classique) |
 | `docs/PAYMENTS_0_3_LEDGER_OPENING_BALANCES.md` | Migration comptable des soldes historiques (provenance, réconciliation, écritures d'ouverture, gel ciblé D-14) |
 | `docs/PAYMENTS_0_3_RECONCILIATION_AND_RECOVERY.md` | Réconciliation et reprise (preuve suffisante, reprise après panne, délais, idempotence, alertes) |
+| `docs/PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` | Matrice de clôture de toutes les décisions ouvertes (49) : proposition, alternatives, risque, dépendances, lot, échéance, critère de clôture |
+| `docs/PAYMENTS_0_3_DECISION_DEPENDENCY_MAP.md` | Dépendances entre décisions et lots, grappes, dépendances externes |
+| `docs/PAYMENTS_0_3_PREDEVELOPMENT_READINESS.md` | État de préparation par lot, arbitrages demandés, incohérences, ordre recommandé |
 | `docs/PAYMENTS_SIMULATION_DEEP_AUDIT.md` | Preuves (constats PA-*, CG-*, SH-*, BIL-*, LOG-*, X-*, ROOT-*) |
 
 ## Historique des versions
@@ -22,6 +25,7 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | **v2 (28/11)** | **Quatre machines indépendantes** (paiement, service, comptabilité, versement) + litige ; grand livre source de vérité ; matrice des états financiers ; régime transitoire des partenaires ; cycle de vie des colis (libération immédiate refusée) ; politique multidevise par marché ; analyse des migrations (aucune fusion, aucun test H-Food modifié) ; **lot 2 prioritaire et autonome** ; dépendances réelles entre les huit lots ; H-Money exclu (plus d'import) |
 | **v2.1 (28/11 soir)** | v2 **validée comme base d'architecture**. **D-13** (environnements) et **D-14** (gel conservateur des retraits) **tranchées** → règles R11, R12. Trois annexes ajoutées (Alembic isolé, soldes historiques, réconciliation). §9 réécrit en **registre des décisions** (prise / en attente). Risques RK-14, RK-15 ; critères AC-31 à AC-34. Aucun développement autorisé |
 | **v2.2 (28/11 nuit)** | **D-14b** (gel : O1 immédiatement, O2 = évaluation seulement) et **D-15** (simulations désactivées par défaut, activation explicite, refus absolu en production) **tranchées** → règles R13, R14. Critères AC-35 à AC-38 ajoutés (AC-31 et AC-32 inchangés). Risques RK-14 précisé, RK-16 à RK-18 ; dépendances DEP-8, DEP-9 ; §9 complété (fiches de décision et traçabilité). Lot 2 : activation explicite, L2-4 reformulé. Documentation uniquement |
+| **v2.3 (29/11)** | Audit de clôture des décisions : matrice, carte des dépendances, état de préparation. **P-7** (Partner Hub) ajoutée au registre ; recommandation CU-3 reformulée (aucune devise comptable imposée sans justification) ; identifiants `CG-P1` à `CG-P5` dans l'annexe Colis. **Aucune décision prise par ce document** |
 
 ## 0. Règles et décisions intégrées
 
@@ -413,6 +417,7 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | P-4 | Durée et périmètre de l'essai (aujourd'hui 7 jours) | Essais répétés | Essai unique, 7 jours | **En attente** |
 | P-5 | Qui peut accorder une autorisation administrative | Accès sans paiement | Rôle restreint, motif obligatoire | **En attente** |
 | P-6 | Renouvellements : rappels manuels ou prélèvement | Expiration silencieuse | Rappels manuels d'abord | **En attente** |
+| P-7 | **(identifiée par l'audit du 29/11)** Plans Standard/Pro et fonctions « Premium » du Partner Hub activés par un administrateur sans paiement : dans ou hors périmètre, et règle | Accès payant sans paiement confirmé (R3/R4 non couvertes pour ce module) | Soumettre ces activations à R3/R4 avec reprise transitoire ; à arbitrer | **En attente** |
 | **C-1** | Durées de contestation par catégorie/palier (après données L0) | Trop court : litiges ; trop long : trésorerie des agences (RK-10) | Aucune valeur par défaut ; rien libéré tant que non fixé | **En attente** |
 | C-2 | Seuils de valeur et preuves par palier | Fraude vs friction | Preuves E-1..E-6 par palier | **En attente** |
 | C-3 | SLA de réponse de l'agence et délai de décision admin | Dossiers bloqués | À fixer après L0 | **En attente** |
@@ -424,7 +429,7 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | C-9 | T_max d'absence de preuve | Fonds bloqués indéfiniment | Escalade humaine, jamais libération auto | **En attente** |
 | **CU-1** | Services ouverts par marché et calendrier | Ouverture prématurée de la RDC | Zambie d'abord | **En attente** |
 | CU-2 | Encaissement RDC (USD seul ou autre) | Moyen de paiement non codé (RK-8) | USD seul | **En attente** |
-| CU-3 | Devise comptable de référence | Écarts de conversion | ZMW (actuel) | **En attente** |
+| CU-3 | Devise comptable de référence | Écarts de conversion ; rapports incohérents | Aucune devise imposée sans justification comptable et validation explicite (ZMW est le pivot d'affichage actuel, pas une décision comptable) | **En attente** |
 | CU-4 | Source des taux et qui les saisit | Taux erronés | Table propre `payment_fx_rate`, saisie par rôle restreint | **En attente** |
 | CU-5 | Règlement des bénéficiaires congolais en USD : canal | Réglementaire | Après avis DEP-6 | **En attente** |
 | CU-6 | Devise historique des offres partenaires existantes | Offres sans devise | `unknown` ⇒ refus jusqu'à confirmation | **En attente** |
@@ -438,6 +443,8 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 | D-12 | Recette en conditions réelles | Non prouvé sans elle | Par le propriétaire, L6 | **En attente** |
 
 ### 9.3 Ce qui est requis avant tout lot
+La **matrice de clôture** (`PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md`) détaille chaque décision ouverte (proposition, alternatives, risque, dépendances, échéance, critère de clôture) ; elle ne décide rien.
+
 Votre **validation écrite** pour chaque lot. Le **lot 2 n'est pas commencé** : D-13, D-14, D-14b et D-15 sont tranchées, mais **aucun lot ne démarre sans autorisation écrite**, et **O2 n'est pas autorisé à l'implémentation**.
 
 ### 9.4 Fiches des décisions D-13, D-14, D-14b, D-15
