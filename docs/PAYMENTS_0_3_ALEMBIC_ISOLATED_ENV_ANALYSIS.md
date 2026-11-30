@@ -28,7 +28,7 @@ Les deux environnements ne se **voient pas** : `alembic heads`, `current`, `hist
 | DDL transactionnel | PostgreSQL annule un `CREATE TABLE` raté avec la transaction de migration | Une migration de paiements qui échoue ne laisse **aucun résidu** ; l'état reste la version précédente |
 | Tables de version | Chacune est mise à jour dans la transaction de sa migration | Les deux versions ne sont jamais incohérentes **à l'intérieur** d'un environnement ; entre environnements, le contrôle est applicatif |
 | Verrou consultatif | Verrou de session ; deux instances qui démarrent ensemble : la seconde attend puis constate « déjà à jour » | Même mécanisme que l'existant ; clé distincte pour ne pas bloquer l'autre environnement |
-| Connexions et poolers | Un verrou de session est fiable en connexion directe ; avec un pooler en mode « transaction » il ne l'est pas | **Décision du propriétaire (30/11, M-5)** : Supabase **Session Pooler, port 5432** (et non le Transaction Pooler, port 6543), compatible avec un verrou de session. **Vérification factuelle de la configuration réelle encore à confirmer** (je ne lis pas `.env`) ; la décision n'est pas une preuve de configuration |
+| Connexions et poolers | Un verrou de session est fiable en connexion directe ; avec un pooler en mode « transaction » il ne l'est pas | **Information factuelle communiquée par le propriétaire (30/11, M-5)** : Supabase **Session Pooler, port 5432** (et non le Transaction Pooler, port 6543). **Non vérifiée de façon indépendante** : la configuration réellement utilisée par chaque environnement (Render/production) et la compatibilité effective du verrou restent à établir (`.env` non lu) ; réponse du propriétaire, configuration observée et test du verrou sont trois choses distinctes |
 | Rôles et droits | Les tables sont créées par le rôle qui migre | Si l'application utilise un rôle distinct, des droits (`GRANT`) sont à prévoir ; **non déterminé** (je ne lis pas les variables de production) |
 | Types et contraintes | `Numeric(14,2)`, `JSON` générique, `CHECK`, index uniques partiels (`postgresql_where` / `sqlite_where`) | Portables SQLite + PostgreSQL ; `SELECT … FOR UPDATE` seulement sur PostgreSQL, comparaison-et-échange ailleurs |
 | `render_as_batch` | Nécessaire pour SQLite (reconstruction de table) | Activé aussi dans l'environnement paiements |
@@ -124,8 +124,8 @@ Ces tests ne sont **pas exécutés** dans cette mission.
 | Perte du grand livre après restauration d'une vieille sauvegarde (R-2) | Haute | Export complémentaire + réconciliation prestataire |
 | Tables de paiement non couvertes par les sauvegardes spécifiques | Moyenne | Politique de sauvegarde explicite (RC-7) |
 | Staging alimenté par la production (R-5) | Haute | Interdiction sans anonymisation ; contrôle d'environnement |
-| Pooler de connexions invalidant le verrou consultatif | Moyenne | M-5 : Session Pooler 5432 décidé ; **vérifier** que la configuration réelle l'applique (jamais 6543 pour les migrations) |
+| Pooler de connexions invalidant le verrou consultatif | Moyenne | M-5 : Session Pooler 5432 communiqué ; **vérifier** la configuration réelle et le verrou (le Transaction Pooler 6543 n'est pas concerné par cette information) |
 | Dérive entre les deux historiques à long terme | Moyenne | Plan de convergence (M-3) |
 
 ## 10. Décisions attendues
-M-1 et M-2 **closes le 30/11** ; M-4 **principe validé** (test AC-34 à définir) ; **M-5** : décision Session Pooler 5432 prise, **vérification factuelle à confirmer** (voir registre du blueprint §9) ; **RC-7** : objectifs de sauvegarde (RPO/RTO) et politique de conservation des exports du grand livre.
+M-1 **principe validé, non clos** ; M-2 **close le 30/11** ; M-4 **principe validé** (AC-34 plus tard) ; **M-5** : Session Pooler 5432 communiqué, **vérification factuelle à établir** (voir registre du blueprint §9) ; **RC-7** : objectifs de sauvegarde (RPO/RTO) et politique de conservation des exports du grand livre.

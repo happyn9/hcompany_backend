@@ -1,106 +1,107 @@
-# Mission 0.3 — Rapport de réconciliation documentaire après arbitrages du propriétaire (30/11/2026)
+# Mission 0.3 — Rapport de réconciliation documentaire après arbitrages du propriétaire (30/11/2026, version 2)
 
-**Statut : documentation uniquement.** Aucun code, aucune migration, aucune configuration, aucun test modifiant des données, aucun déploiement, aucune fusion, aucune opération sur des fonds. H-Food et H-Money hors périmètre. **Aucun lot n'est autorisé par ce rapport ni par la demande du 30/11.** Je ne prends aucune décision à la place du propriétaire : tout ce qui est ambigu est présenté en §3 à §7 et attend son arbitrage.
+**Statut : documentation uniquement.** Aucun code, migration, configuration, test modifiant des données, déploiement, fusion, paiement ou opération sur des fonds. H-Food et H-Money hors périmètre. **Aucun lot n'est autorisé.** Je ne décide rien à la place du propriétaire : les ambiguïtés (§3, §4) attendent son arbitrage.
 
-**Principe appliqué** : seuls les arbitrages dont le **contenu** figure dans la demande du 30/11 sont intégrés. Pour les familles dont seul le **sujet** est nommé, le contenu de la validation ne m'a pas été transmis ; je ne l'ai pas reconstitué. Leur statut devient « En attente : validation annoncée, contenu non transmis ». Le registre de validation (ou le texte des arbitrages) est à fournir pour les intégrer.
+**Sources** : demande du 30/11 (02:33) et **registre des décisions du propriétaire** `PAYMENTS_0_3_OWNER_DECISIONS_REGISTER_2026-11-30.md`, lus avec le blueprint (registre §9, lots, annexes), la matrice, la carte et la readiness.
+**Correction de la version 1 de ce rapport** : le registre, reçu après coup, fournit le contenu des validations. Les 36 décisions « contenu non transmis » sont maintenant intégrées comme **principes validés, non clos**. M-1 repasse de « close » à « principe validé, non clos » (voir §2).
 
 ## 1. Documents modifiés
 | Document | Modification |
 |---|---|
-| `PAYMENTS_MISSION_0_3_BLUEPRINT.md` | v2.5 → **v2.6** : titre, statut, historique, registre §9 (statuts du 30/11, définition des statuts), fiche §9.4 (D-14b/O2, D-15 nom) |
-| `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` | Statut du 30/11 en tête de la colonne « État actuel » (état antérieur conservé en italique) ; chiffres recalculés ; distinctions |
-| `PAYMENTS_0_3_DECISION_DEPENDENCY_MAP.md` | En-tête, lots L1 et L2, liste des différables ; graphe inchangé (50 nœuds, 9 grappes) |
-| `PAYMENTS_0_3_PREDEVELOPMENT_READINESS.md` | Chiffres, lots L1/L2, §5 annoté, étapes S0/S2, **§10 (documentation non déclarée prête)** |
-| `PAYMENTS_0_3_ALEMBIC_ISOLATED_ENV_ANALYSIS.md` | M-5 : décision Session Pooler 5432 ; vérification factuelle à confirmer ; risque reformulé |
-| `PAYMENTS_0_3_MIGRATION_TOPOLOGY.md` | §8 : M-1, M-2 closes ; M-4 principe validé, **pas une séparation des accès** |
-| **Nouveau** `PAYMENTS_0_3_OWNER_ARBITRATION_RECONCILIATION.md` | Ce rapport |
+| `PAYMENTS_MISSION_0_3_BLUEPRINT.md` | v2.7 : titre, statut, historique (v2.7), §9.2 (statuts du 30/11 avec validé / ouvert), **§9.6 principes transverses (37)**, **§9.7 collisions d'identifiants** |
+| `..._DECISION_CLOSURE_MATRIX.md` | Colonne « État actuel » : statut du 30/11, ce qui est validé, ce qui reste ouvert, état antérieur en italique ; chiffres ; **§3 H** (37 principes transverses) |
+| `..._DECISION_DEPENDENCY_MAP.md` | En-tête, lot L1, rappels ; graphe inchangé (50 nœuds, 9 grappes) |
+| `..._PREDEVELOPMENT_READINESS.md` | Chiffres, lots L1/L2, étapes S0/S2, §10 (non prête) |
+| `..._ALEMBIC_ISOLATED_ENV_ANALYSIS.md` | M-5 : information communiquée, non vérifiée ; décisions M-1/M-2/M-4 |
+| `..._MIGRATION_TOPOLOGY.md` | §8 : M-1 principe validé non clos, M-2 close, M-4 (≠ séparation des accès) |
+| `..._OWNER_ARBITRATION_RECONCILIATION.md` | Ce rapport |
 
-Annexes non modifiées (aucun contenu transmis les concernant) : Partenaires, Colis, Multidevises, Soldes historiques, Réconciliation. Historique conservé : aucune décision antérieure ni ligne d'historique n'a été supprimée.
+Annexes Partenaires, Colis, Multidevises, Soldes historiques, Réconciliation : **non modifiées**. Leur contenu reste cohérent avec le registre sauf les points §3 et §4 ; leur mise en conformité détaillée est à décider (la matrice et le blueprint §9.2 portent les statuts). Historique conservé, aucune décision antérieure effacée.
 
-## 2. Décisions correctement intégrées (contenu transmis)
-Pour chacune, les six distinctions demandées. « — » = sans objet.
+## 2. Décisions correctement intégrées
+Distinctions : **P** principe validé · **C** décision close · **F** information factuelle à vérifier · **E** preuve/dépendance externe en attente · **O** paramètre ouvert · **A** autorisation d'implémenter absente (vraie pour toutes, L0 à L7).
 
-| ID | Contenu intégré | Principe validé | Décision close | Info. factuelle à confirmer | Dépendance externe en attente | Paramètre ouvert | Autorisation d'implémenter |
-|---|---|---|---|---|---|---|---|
-| **M-1** | Environnement Alembic séparé | Oui | **Oui** | — | — | — | **Absente** (L1 non autorisé) |
-| **M-2** | `alembic_payments/`, `alembic_version_payments` | Oui | **Oui** | — | — | — | **Absente** |
-| **M-4** | Paiements indisponibles si schéma absent ; reste de l'API actif ; `payments_schema_ready` | Oui | Non | — | — | Test AC-34 à définir et passer | **Absente** |
-| **M-5** | Session Pooler, port 5432 (pas 6543) | Oui (décision du propriétaire) | Non | **Configuration réelle** (`.env` non lu) | Possiblement l'hébergeur (à confirmer) | — | **Absente** |
-| **D-9** | Versements automatisés exclus ; manuels avec preuve conservés ; automatisation future hors mission | Oui | **Oui** | — | Conditionnelle (mission future : D-11, CU-5, CU-7) | — | Sans objet |
-| **D-11** | pawaPay prioritaire en Zambie ; RDC à confirmer ; interface multi-prestataires commune | Oui | **Non** | Couverture RDC | **Contrat et accès sandbox vérifié** (DEP-1) | Prestataire RDC | **Absente** |
-| **D-12** | Recette conduite par H-Company après tests sandbox, plan écrit ; aucun test en argent réel autorisé par cette décision seule | Oui | Non | — | Dépend de D-11 (sandbox) | **Plan écrit** (qui, quand, périmètre) | **Absente** |
-| **D-15-NOM** | `payments_simulation_enabled`, booléen, défaut `false` | Oui | **Oui** | — | — | — | **Absente** (L2 non autorisé) |
-| **O2-IMPL** | Évaluation seulement, aucune implémentation | Oui | Non (décision d'implémenter non prise) | — | — | — | **Absente** |
-
-Points de vigilance respectés : **M-4 n'est pas une séparation d'accès à la base** (c'est un comportement applicatif si le schéma manque). **M-5** distingue la décision (prise) de la vérification de configuration réelle (à confirmer). **D-11** n'est pas close techniquement : ni contrat ni sandbox vérifié. Un principe validé n'est pas une preuve externe.
-
-## 3. Identifiants ambigus (arbitrage requis)
-| # | Ambiguïté | Ce que j'ai fait | Question au propriétaire |
+| ID | Statut | Intégré (résumé) | Ouvert |
 |---|---|---|---|
-| A1 | **E-1 à E-3** (canaux de notification : e-mail principal, SMS/WhatsApp optionnels) **collisionnent** avec **E-1 à E-6** = preuves de livraison de l'annexe Colis | Aucun intégré ; aucun identifiant créé | Nouvel identifiant (ex. famille distincte) ou renumérotation ? |
-| A2 | **MIG-1 à MIG-5** (demande) vs **MIG-1 à MIG-7** existants (critères d'acceptation de la migration) | Aucun intégré | MIG-1..5 de la demande = les cinq premiers existants, ou une autre liste ? |
-| A3 | **SEC, OPS, DATA, API, TEST, DOC** : familles absentes des documents actuels | Aucun intégré ; aucun identifiant créé | Fournir leur contenu, ou autoriser leur création avec justification |
-| A4 | **LB-6, RC-1, RC-2, RC-3** : la correspondance avec le contenu validé ne peut pas être vérifiée sans le texte validé. Registre actuel : LB-6 = annulation des soldes simulés ; RC-1 = barème d'interrogation ; RC-2 = seuils d'alerte et `T_max` ; RC-3 = double approbation | Identifiants et sens actuels conservés ; statut « contenu non transmis » | Confirmer la correspondance (RC-3 recoupe LB-5 : un seul mécanisme ?) |
-| A5 | **LB-1 à LB-7, RC-1 à RC-6, P-1 à P-7, C-1 à C-9, CU-1 à CU-7, C-2a/C-2b, CU-1 A/B** : le texte validé peut avoir changé l'objet de la décision | Aucun changement de fond | Fournir le registre de validation |
-| A6 | **DOC-4** : méthode de validation finale (revue croisée) | Notée comme **méthode non appliquée**, pas comme validation faite | Programmer la présentation de la revue croisée |
+| M-1 | P | Environnement Alembic Payments séparé ; ligne `entrypoint.sh` = élément distinct du diff de L1 | Cet élément n'existe qu'en L1 : **non clos** (la matrice le décrit comme critère). *Corrige ma version précédente qui le disait close* |
+| M-2 | **C** | `alembic_payments/`, `alembic_version_payments` | Création/déploiement : A |
+| M-4 | P | Payments indisponible si schéma absent ; API continue ; `payments_schema_ready` ; **≠ séparation des accès DB** | O : tests AC-34 |
+| M-5 | P + **F** | Session Pooler 5432, pas 6543 (information du propriétaire) | F : configuration réelle et compatibilité du verrou non vérifiées |
+| D-9 | **C** | Automatisation exclue ; manuel avec preuve conservé | — |
+| D-15-NOM | **C** | `payments_simulation_enabled`, booléen, défaut `false`, n'active jamais de paiement réel | Cohérence `config.py` relue en lecture seule |
+| P-1…P-7 | P | Selon registre §2.2 (P-7 : Partner Hub inclus, régime transitoire) | O : dates, délégué, rôles, échéance ; E : prestataire pour activation payante |
+| C-1…C-9 (C-2a/b) | P | Selon registre §2.3 (C-5 = canaux de notification) | O : seuils, durées, montants, `T_max`, jours de rétention |
+| CU-1…CU-7 | P | Selon registre §2.4 | O/E : CDF, canal RDC, avis ; CU-3 : confirmation comptable qualifiée |
+| LB-1…LB-5, LB-7 | P | Selon registre §2.5 | O : seuil commun, approbateurs, liste de comptes |
+| RC-3…RC-6 | P | Selon registre §2.6 | O : seuils, destinataires, délais |
+| D-3 | P | Méthode ; fournisseur non choisi | E : fournisseur |
+| D-11 | P | pawaPay prioritaire en Zambie ; RDC si couverture confirmée, sinon second prestataire ; interface commune | **E : contrat et sandbox absents ; non clos techniquement** |
+| D-12 | P | Recette pilotée par Hcompany après sandbox ; plan écrit ; aucun test en fonds réels | O : plan ; dépend de D-11/DEP-1/DEP-5 |
+| O2-IMPL | P | Évaluation seulement | Décision d'implémenter non prise |
+| O1 (procédure) | — | Inventaire en lecture seule autorisé **sous conditions** | **L0 non commencé** : autorisation écrite et accès DEP-8 non prouvés |
+| SEC, OPS, DATA, API, TEST, MIG, DOC (37) | P | Blueprint §9.6, matrice §3 H | Valeurs, outils, seuils ; **DOC-4 : revue non effectuée** |
 
-## 4. Contradictions détectées (non tranchées)
-| # | Contradiction | Documents concernés |
+## 3. Identifiants ambigus ou en collision (rien fusionné, rien renommé)
+| # | Identifiant | Contenu A | Contenu B | Question au propriétaire |
+|---|---|---|---|---|
+| 1 | **LB-6** | Annulation des soldes simulés (blueprint v2.5, annexe soldes) | Fenêtre de réclamation des bénéficiaires (échanges) | Quel contenu garde LB-6 ? L'autre reçoit quel identifiant ? |
+| 2 | **RC-1** | Barème des interrogations de statut | Remboursements | idem |
+| 3 | **RC-2** | Seuils d'alerte et `T_max` d'un paiement incertain | Paiements en doublon | idem |
+| 4 | **E-1 à E-3** | Preuves de livraison (annexe Colis, E-1..E-6) | Canaux de notification (registre ; rattachés à C-5) | Renommer l'une des nomenclatures ? |
+| 5 | **MIG-1 à MIG-5** | Critères d'acceptation (annexe migrations, MIG-1..7) | Principes de gouvernance des migrations | Famille distincte ? |
+| 6 | **LB-5 / RC-3** | Deux contextes (reclassement ; écarts) | Un mécanisme commun validé | Aucun conflit : contextes conservés, règle commune documentée (grappe {LB-5, RC-3}) |
+
+Vérification dans le blueprint : LB-1 à LB-5, LB-7 et RC-3 à RC-6 **correspondent** au registre ; LB-6, RC-1, RC-2 **divergent**. LB-7 dépend de la clarification de LB-6 (déjà dit par le registre).
+
+## 4. Contradictions et écarts détectés
+| # | Écart | Traitement |
 |---|---|---|
-| K1 | **pawaPay choisi pour la Mission 0.3** alors que **H-Money contient déjà un module pawaPay** (`money_provider`, `pawapay_*` dans `config.py`) : H-Money est hors périmètre, aucun import autorisé (blueprint D-2, §2.1). Une interface multi-prestataires **indépendante** est donc nécessaire ; la réutilisation du code H-Money est exclue. À confirmer : même compte/contrat pawaPay ou contrat distinct ? | Blueprint §2.1, D-11 |
-| K2 | **M-5** : l'ancienne annexe notait « pooler inconnu » ; la décision du propriétaire fixe Session Pooler 5432, mais la configuration réelle est invérifiée (`.env` non lisible) | Alembic annexe |
-| K3 | **D-11** était « aucun prestataire réel confirmé » ; il est maintenant « pawaPay prioritaire » sans contrat ni sandbox | Matrice, blueprint, DEP-1 |
-| K4 | **D-15** : le code actuel déclenche la simulation en l'absence de clé (`config.py` ~76-82) ; D-15 l'interdit. Contradiction code/décision **attendue**, à lever en L2 (non autorisé) | Blueprint §6.3 a2 |
-| K5 | **LB-5 / RC-3** : deux décisions de double approbation (un mécanisme ou deux seuils ?) | Matrice, grappe {LB-5, RC-3} |
+| K1 | **CU-2** : proposition blueprint « USD seul » ; registre « USD principal, CDF possible » | Le registre (propriétaire) fait foi ; proposition obsolète notée |
+| K2 | **CU-3** : blueprint « aucune devise imposée » ; registre « USD proposée sous confirmation comptable » | idem ; confirmation comptable requise |
+| K3 | **P-2** : « À examiner » (échanges) vs « à décider » (matrice) | Principe inchangé ; terminologie à harmoniser (ouvert) |
+| K4 | **C-8** : formulation à vérifier | Blueprint « destinataire et expéditeur » cohérent ; aucune modalité ajoutée |
+| K5 | **pawaPay** choisi pour la mission alors que H-Money en contient un module : H-Money hors périmètre, aucun import | Interface commune indépendante ; contrat à confirmer (même contrat ou non) |
+| K6 | **D-15** vs code actuel (`config.py` simule en l'absence de clé) | Écart attendu, à lever en L2 (non autorisé) |
+| K7 | **Registre : « M-1 principe validé »** vs matrice (clôture exige le diff de L1) | M-1 non clos |
+| K8 | **LB-7 / RC-1** dépendent de choses non tranchées (LB-6) | Signalé |
 
 ## 5. Informations factuelles manquantes
-1. Configuration réelle de connexion à la base (pooler utilisé, port) : à vérifier par le propriétaire ou l'hébergeur ; je ne lis pas `.env`.
-2. Contrat pawaPay et accès sandbox vérifié ; couverture RDC.
-3. Contenu de toutes les validations des familles P, C, CU, LB, RC (36 décisions), SEC/OPS/DATA/API/TEST/DOC, MIG-1..5, E-1..E-3.
-4. Existence d'un DSN Sentry en production (RC-5, à confirmer).
-5. Responsables DEP-9 et seuil LB-5 (procédure O1) ; rapport O1 (L0, non produit).
+1. Configuration réellement utilisée du pooler (Render/production) et compatibilité du verrou (M-5, MIG-4).
+2. Contrat pawaPay, accès sandbox, couverture Zambie/RDC, licences, remboursements, relevés, devises, API.
+3. Autorisation écrite et accès DEP-8 (O1/L0) ; rapport L0 ; liste des comptes/partenaires.
+4. Avis juridique/fiscal Zambie et RDC ; confirmation comptable de la référence USD.
+5. Responsables/délégués, seuil commun de double approbation, DSN Sentry, destinataires d'alertes.
+6. RPO/RTO, sauvegardes, rétention ; fournisseur d'ordonnancement.
 
 ## 6. Nombre exact de décisions par statut et par classe
-Total suivi : **49** (C-2 comptée une fois ; 50 nœuds dans le graphe).
+**Méthode de comptage** : on compte **49 décisions de clôture** (les 48 de la demande initiale + P-7) ; **C-2 est comptée une fois** (intitulé parent de C-2a et C-2b : 50 nœuds dans le graphe). Les **37 principes transverses** (SEC, OPS, DATA, API, TEST, MIG, DOC) sont comptés **à part** : validés en principe, **non classés** dans les quatre classes (classification à arbitrer). Total général de principes suivis : 49 + 37 = 86.
 
-**Par statut au 30/11**
 | Statut | Nombre | Décisions |
 |---|---|---|
-| Décision close | **4** | M-1, M-2, D-9, D-15-NOM |
-| Principe validé, non clos | **5** | M-4, M-5, D-11, D-12, O2-IMPL |
-| En attente : validation annoncée, contenu non transmis | **36** | P-1 à P-7 (7), C-1 à C-9 (9), CU-1 à CU-7 (7), LB-1 à LB-7 (7), RC-1 à RC-6 (6) |
-| En attente (inchangée) | **4** | M-3, D-3, D-6, RC-7 |
+| **Décision close** | **3** | M-2, D-9, D-15-NOM |
+| **Principe validé, non clos** | **40** | M-1, M-4, M-5, P-1…P-7, C-1…C-9 (C-2 = 1), CU-1…CU-7, LB-1…LB-5, LB-7, RC-3…RC-6, D-3, D-11, D-12, O2-IMPL |
+| **Identifiant en conflit : arbitrage requis** | **3** | LB-6, RC-1, RC-2 |
+| **En attente (inchangée, non citée)** | **3** | M-3, D-6, RC-7 |
+| **Total** | **49** | |
 
-**Statut × classe** (décompte généré à partir du registre ; la classe des décisions closes est leur classe d'origine)
-| Statut | Bloquante | Préalable | Différable | Dépendance externe | Total |
+| Statut × classe | Bloquante | Préalable | Différable | Dépendance externe | Total |
 |---|---|---|---|---|---|
-| Décision close | 3 (M-1, M-2, D-15-NOM) | 0 | 1 (D-9) | 0 | **4** |
-| Principe validé, non clos | 0 | 1 (M-4) | 1 (O2-IMPL) | 3 (M-5, D-11, D-12) | **5** |
-| Validation annoncée, contenu non transmis | 3 (P-7, C-1, LB-5) | 22 | 4 (P-2, P-6, C-6, CU-4) | 7 (C-5, CU-2, CU-5, CU-7, LB-2, RC-1, RC-6) | **36** |
-| En attente (inchangée) | 0 | 2 (D-6, RC-7) | 1 (M-3) | 1 (D-3) | **4** |
+| Close | 2 (M-2, D-15-NOM) | 0 | 1 (D-9) | 0 | 3 |
+| Principe validé, non clos | 4 (M-1, P-7, C-1, LB-5) | 21 | 5 (P-2, P-6, C-6, CU-4, O2-IMPL) | 10 (M-5, C-5, CU-2, CU-5, CU-7, LB-2, RC-6, D-3, D-11, D-12) | 40 |
+| Conflit d'identifiant | 0 | 2 (LB-6, RC-2) | 0 | 1 (RC-1) | 3 |
+| En attente (inchangée) | 0 | 2 (D-6, RC-7) | 1 (M-3) | 0 | 3 |
 | **Total** | **6** | **25** | **7** | **11** | **49** |
 
-**Non closes (45)** : Bloquantes **3** (P-7, C-1, LB-5) ; Préalables **25** ; Différables **6** (M-3, P-2, P-6, C-6, CU-4, O2-IMPL) ; Dépendances externes **11**. Avant le 30/11 : 6 / 25 / 7 / 11 = 49.
+**Non closes (46)** : Bloquantes **4**, Préalables **25**, Différables **6**, Dépendances externes **11**. Avant le 30/11 : 6/25/7/11.
+Distinction statut ≠ classe : un principe validé peut rester « Bloquant » (ex. LB-5 : seuil ouvert).
 
 ## 7. Dépendances externes toujours ouvertes
-| Dépendance | Statut | Décisions concernées |
-|---|---|---|
-| Contrat pawaPay et accès sandbox vérifié (DEP-1) | **Absents** ; D-11 non close | D-11, D-12, CU-2, CU-5, LB-2, RC-1, RC-6, P-6 (prélèvement), P-7 (activation payante en production) |
-| Couverture pawaPay en RDC | À confirmer | D-11, CU-1 étape B |
-| Configuration réelle du pooler (hébergeur / Supabase) | À vérifier | M-5, L1 |
-| Avis juridique/fiscal Zambie et RDC (DEP-6) | Non obtenu | CU-5, CU-7, LB-4, automatisation future (D-9) |
-| Ordonnanceur (DEP-3) | Non choisi | D-3 (avant L5) |
-| Fournisseur SMS (DEP-7) | Non identifié | C-5 |
-| Accès en lecture (DEP-8) ; responsables (DEP-9) | Non donnés | L0, procédure O1 |
-| Supervision (DSN Sentry) | À confirmer | RC-5 |
+Prestataire de paiement (contrat, sandbox, couverture ; DEP-1, DEP-5) ; avis juridique/fiscal (DEP-6) ; confirmation comptable (CU-3) ; hébergement (pooler, configuration réelle ; M-5) ; ordonnanceur (DEP-3) ; fournisseur SMS si retenu (DEP-7) ; accès en lecture et responsables (DEP-8, DEP-9) ; supervision (DSN Sentry).
 
 ## 8. Paramètres restant à arbitrer
-- **Plan de recette D-12** (qui, quand, périmètre, critères) ; **test AC-34** (M-4) à définir.
-- Tous les paramètres chiffrés des familles non transmises (durées C-1, seuils LB-5/RC-2/RC-3, barèmes, taux CU-4, etc.).
-- Identifiants à arbitrer : A1 à A6 (§3). **Aucun nouvel identifiant n'a été créé.**
-- Existant non tranché : P-7, CU-3, grappes G1 à G4, scission CU-1 A/B (CU-1a/CU-1b non créés), C-2a/C-2b.
+Dates et durées (P-1, P-4, P-7, C-1, C-3, C-9, RC-4, RC-6, LB-6, LB-7) ; seuils (C-2b, LB-5/RC-3, RC-5) ; montants (C-4) ; jours de conservation des photos (C-7) ; rôles et personnes (P-3, P-5, SEC-1) ; sources de taux (CU-4) ; plan de recette (D-12) ; tests AC-34 ; et pour les 37 principes transverses : outils, seuils, durées, responsabilités. **Arbitrages d'identifiants** : §3.
 
-## 9. Cohérence et prochaines étapes
-- Vérifié par recomptage automatique sur le registre : 4 + 5 + 36 + 4 = 49 ; 6 + 25 + 7 + 11 = 49 ; 3 + 25 + 6 + 11 = 45 non closes + 4 closes = 49.
-- **La documentation n'est pas déclarée prête pour le développement.** **DOC-4** (revue croisée) est une méthode à présenter au propriétaire puis à valider ; elle n'est pas faite.
-- Avant toute proposition de passage au développement : (1) fournir le registre de validation des 36 décisions et des familles SEC/OPS/DATA/API/TEST/DOC/MIG/E ; (2) arbitrer A1 à A6 et K1 à K5 ; (3) vérifier la configuration réelle (M-5) et obtenir contrat et sandbox (D-11) ; (4) présenter la revue croisée DOC-4. **Aucun lot (L0 à L7) n'est autorisé.**
+## 9. Cohérence et suite
+- Recomptage automatique : 3 + 40 + 3 + 3 = 49 ; 6 + 25 + 7 + 11 = 49 ; 4 + 25 + 6 + 11 = 46 non closes.
+- **La documentation n'est pas déclarée prête.** DOC-4 (revue croisée, matrice finale de préparation) n'est pas effectuée ; le dossier consolidé doit être présenté au propriétaire.
+- Avant toute proposition de passage au développement : arbitrer §3 ; vérifier M-5 ; obtenir contrat et sandbox (D-11) ; réaliser et présenter DOC-4 ; rapport précis final. **Aucun lot (L0 à L7) n'est autorisé ; O1/L0 n'est pas commencé.**
