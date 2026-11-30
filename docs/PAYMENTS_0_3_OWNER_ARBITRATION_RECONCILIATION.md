@@ -1,4 +1,4 @@
-# Mission 0.3 — Rapport de réconciliation documentaire après arbitrages du propriétaire (30/11/2026, version 2)
+# Mission 0.3 — Rapport de réconciliation documentaire après arbitrages du propriétaire (30/11/2026, version 3, synchronisée avec le blueprint v2.7)
 
 **Statut : documentation uniquement.** Aucun code, migration, configuration, test modifiant des données, déploiement, fusion, paiement ou opération sur des fonds. H-Food et H-Money hors périmètre. **Aucun lot n'est autorisé.** Je ne décide rien à la place du propriétaire : les ambiguïtés (§3, §4) attendent son arbitrage.
 
@@ -40,6 +40,15 @@ Distinctions : **P** principe validé · **C** décision close · **F** informat
 | O2-IMPL | P | Évaluation seulement | Décision d'implémenter non prise |
 | O1 (procédure) | — | Inventaire en lecture seule autorisé **sous conditions** | **L0 non commencé** : autorisation écrite et accès DEP-8 non prouvés |
 | SEC, OPS, DATA, API, TEST, MIG, DOC (37) | P | Blueprint §9.6, matrice §3 H | Valeurs, outils, seuils ; **DOC-4 : revue non effectuée** |
+
+### 2.1 Contrôle des 36 validations précédemment « non transmises »
+Les 36 identifiants P-1…P-7 (7), C-1…C-9 (9), CU-1…CU-7 (7), LB-1…LB-7 (7), RC-1…RC-6 (6) ont été relus un à un contre le registre §2.2 à §2.6 :
+| Résultat | Nombre | Détail |
+|---|---|---|
+| Intégrés comme **principe validé, non clos** | **33** | P-1…P-7 (7) ; C-1…C-9 (9) ; CU-1…CU-7 (7) ; LB-1…LB-5, LB-7 (6) ; RC-3…RC-6 (4) |
+| **Identifiant en conflit** (contenus conservés séparément) | **3** | LB-6, RC-1, RC-2 |
+| Transformés en **clôture** | **0** | aucun : tous ont des paramètres, preuves ou valeurs ouverts |
+Statuts relus : aucun n'est « close » ; M-1 et D-3 (hors des 36) sont aussi **principes validés, non clos**. Les contenus sont cohérents entre registre, blueprint §9.2 et matrice (recomptage automatique de la matrice : 40 principes, 3 closes, 3 conflits, 3 inchangées).
 
 ## 3. Identifiants ambigus ou en collision (rien fusionné, rien renommé)
 | # | Identifiant | Contenu A | Contenu B | Question au propriétaire |
@@ -101,7 +110,18 @@ Prestataire de paiement (contrat, sandbox, couverture ; DEP-1, DEP-5) ; avis jur
 ## 8. Paramètres restant à arbitrer
 Dates et durées (P-1, P-4, P-7, C-1, C-3, C-9, RC-4, RC-6, LB-6, LB-7) ; seuils (C-2b, LB-5/RC-3, RC-5) ; montants (C-4) ; jours de conservation des photos (C-7) ; rôles et personnes (P-3, P-5, SEC-1) ; sources de taux (CU-4) ; plan de recette (D-12) ; tests AC-34 ; et pour les 37 principes transverses : outils, seuils, durées, responsabilités. **Arbitrages d'identifiants** : §3.
 
-## 9. Cohérence et suite
-- Recomptage automatique : 3 + 40 + 3 + 3 = 49 ; 6 + 25 + 7 + 11 = 49 ; 4 + 25 + 6 + 11 = 46 non closes.
+## 9. Journal des corrections de la passe de synchronisation (30/11, après-midi)
+| # | Document | Correction |
+|---|---|---|
+| 1 | Blueprint, historique | Ligne v2.6 marquée « remplacée par v2.7 » (elle disait M-1 close) ; ligne v2.7 complétée |
+| 2 | Blueprint §9.2 | Statuts M-1 (principe validé, non clos) et D-3 (principe validé, non clos ; fournisseur ouvert) vérifiés et harmonisés avec la matrice |
+| 3 | Readiness §5 | Questions du 29/11 transformées en tableau **historique** avec la réponse du 30/11 ; restent ouvertes : O1/L0, P-6 (échéance), identifiants LB-6/RC-1/RC-2, E-1..E-3, MIG-1..5 |
+| 4 | Readiness §3, §7, S5 | D-9 marquée close (historique) ; vérifications « aucune décision présentée comme validée » et « chiffres 49 ouvertes, 6-25-7-11 » remplacées ; ligne LB-6 corrigée (conflit) ; §6 marqué historique |
+| 5 | Carte des dépendances | Ajout §2.3 : statut des grappes au 30/11 ; G4 non validable tant que LB-6 est en conflit |
+| 6 | Rapport | §2.1 (contrôle des 36), ce journal ; chiffres recalculés (§6) |
+| 7 | Tous | Chiffres de v2.6 (4 closes, 5 principes, 36 non transmis) supprimés ; aucune occurrence active restante (grep) |
+
+## 10. Cohérence et suite
+- Recomptage automatique (analyse du tableau de la matrice, indépendamment du script générateur) : 3 + 40 + 3 + 3 = 49 ; 6 + 25 + 7 + 11 = 49 ; 4 + 25 + 6 + 11 = 46 non closes.
 - **La documentation n'est pas déclarée prête.** DOC-4 (revue croisée, matrice finale de préparation) n'est pas effectuée ; le dossier consolidé doit être présenté au propriétaire.
 - Avant toute proposition de passage au développement : arbitrer §3 ; vérifier M-5 ; obtenir contrat et sandbox (D-11) ; réaliser et présenter DOC-4 ; rapport précis final. **Aucun lot (L0 à L7) n'est autorisé ; O1/L0 n'est pas commencé.**

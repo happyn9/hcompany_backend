@@ -1,6 +1,6 @@
 # Mission 0.3 — État de préparation avant développement
 
-**Statut : DOCUMENT D'AUDIT du 29/11/2026, corrigé deux fois le 29/11 (cohérence), mis à jour le 30/11/2026 après arbitrages du propriétaire (blueprint v2.7 ; registre des décisions du propriétaire ; voir §10 et `PAYMENTS_0_3_OWNER_ARBITRATION_RECONCILIATION.md`) ; commits antérieurs `1302550`, `b37d357`, `7fbf26d`, `5dde7f9`). Documentation uniquement : aucun code, aucune migration, aucune configuration, aucun déploiement, aucune fusion, aucun test modifiant des données. H-Food et H-Money hors périmètre.**
+**Statut : DOCUMENT D'AUDIT du 29/11/2026 ; les §6 et §6.1 à 6.3 sont des journaux **historiques** du 29/11 ; corrigé deux fois le 29/11 (cohérence), mis à jour le 30/11/2026 après arbitrages du propriétaire (blueprint v2.7 ; registre des décisions du propriétaire ; voir §10 et `PAYMENTS_0_3_OWNER_ARBITRATION_RECONCILIATION.md`) ; commits antérieurs `1302550`, `b37d357`, `7fbf26d`, `5dde7f9`). Documentation uniquement : aucun code, aucune migration, aucune configuration, aucun déploiement, aucune fusion, aucun test modifiant des données. H-Food et H-Money hors périmètre.**
 **Ce document n'autorise aucun lot. Il ne décide rien à la place du propriétaire. Aucun lot ne démarre sans votre autorisation écrite distincte.**
 
 Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complète), `PAYMENTS_0_3_DECISION_DEPENDENCY_MAP.md` (dépendances).
@@ -30,7 +30,7 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 | **L6** remboursements, réconciliation, RDC | **Non** | L5 ; prestataire réel (D-11, DEP-1) ; D-12 ; CU-2, CU-5, CU-7 (RDC) ; RC-1, RC-2, RC-6 ; **CU-1 étape B** (ouverture effective de la RDC) ; **P-6 et CU-4 (différables, à clore avant l'autorisation de L6)** |
 | **L7** clôture | **Non** | L3 à L6 ; M-3, C-6 à clore (D-9 n'est **pas** une condition de L7) |
 
-## 3. Décisions pouvant être différées (avec justification)
+## 3. Décisions pouvant être différées (avec justification ; raisonnement du 29/11, D-9 désormais close)
 | ID | Pourquoi différable | Échéance |
 |---|---|---|
 | M-3 | L1 n'en dépend pas ; l'option 0 est réversible avant mise en production | Avant L7 (planification) |
@@ -38,7 +38,7 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 | P-6 | Un accès payé prend fin à l'échéance ; **rappels manuels : aucun prestataire réel requis** ; **prélèvement automatique : conditionné par D-11 et DEP-1** (dépendance conditionnelle) | **À clore avant l'autorisation de L6** |
 | C-6 | Aucune condition de libération ne dépend de la géolocalisation ; non collectée par défaut | Avant L7 |
 | CU-4 | `fx_rate_id` nullable ; soldes par devise ; aucune conversion à l'encaissement ni au règlement | Avant L6 |
-| D-9 | Seule décision : **confirmer l'exclusion de l'automatisation des versements** (choix documentaire non validé) ; le **régime manuel avec preuve** est conservé dans la mission ; une **automatisation future** est hors mission et seule elle dépend de D-11, CU-5, CU-7 | **Confirmation avant L5**, sans dépendre de D-11, CU-5 ni CU-7 ; aucune clôture avant L7 n'est requise |
+| D-9 | **Close le 30/11 (historique)** : exclusion de l'automatisation validée ; le **régime manuel avec preuve** est conservé dans la mission ; une **automatisation future** est hors mission et seule elle dépend de D-11, CU-5, CU-7 | ~~Confirmation avant L5~~ (faite), sans dépendre de D-11, CU-5 ni CU-7 ; aucune clôture avant L7 n'est requise |
 | O2-IMPL | Non autorisée par D-14b ; caduque à la livraison de L5 | Avant L5, après le rapport d'évaluation |
 
 ## 4. Dépendances externes (par fournisseur)
@@ -49,19 +49,24 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 - **Ordonnanceur et hébergement** : D-3 à choisir **avant L5** (aucun ordonnanceur n'existe dans le code : les nettoyages se font à l'ouverture des tableaux ou en arrière-plan ; besoin réel : L5 pour la libération automatique des colis, L6 pour la réconciliation ; ni L1 ni, sous réserve de confirmation, L3), M-5, RC-7.
 - **Décisions internes** : toutes les autres ; la fonction comptable pour CU-3 est à confirmer.
 
-## 5. Points nécessitant toujours votre arbitrage
-*Mise à jour du 30/11 : les points 3 (D-9) et 7 (D-15-NOM) sont tranchés ; ils sont conservés ci-dessous pour l'historique. Voir §10 pour les points ouverts du 30/11.*
-1. **P-7** : le Partner Hub (plans Standard/Pro, fonctions « Premium ») est-il dans le périmètre de la Mission 0.3, et quelle règle (soumission à R3/R4 avec reprise transitoire des accès existants) ?
-2. **O1** : autorisez-vous **L0 seul** pour produire le rapport (inventaire des fonds), désignez-vous les responsables (DEP-9) et fixez-vous le seuil LB-5 ? Tant que ce n'est pas fait, la procédure O1 n'est pas applicable en pratique.
-3. **D-9** : confirmez-vous l'**exclusion de l'automatisation des versements** de la Mission 0.3 (choix documentaire proposé, non validé), le régime manuel avec preuve restant en vigueur ?
-4. **LB-5 / RC-3** : un seul mécanisme et un seul seuil de double approbation ?
-5. **CU-3** : devise comptable de référence (aucune imposée ; justification comptable requise).
-6. **Grappes** à valider conjointement (carte des dépendances §2) : G1 M-1/M-2/M-4 ; G2 C-1/C-3 (+ C-2b, C-8 ; liées : C-7, C-9, RC-2) ; G3 CU-3/CU-4 ; G4 LB-3/LB-6 (+ LB-7) ; et P-3/P-5, P-1/P-2, P-7/CU-6, C-2a/C-7, LB-5/RC-3 (la grappe CU-5/D-9, artificielle, est retirée).
-7. **D-15-NOM** : valider ou remplacer `payments_simulation_enabled` (proposition seulement).
-8. **P-6** : confirmez-vous l'échéance « avant l'autorisation de L6 » ?
-9. **C-2** : confirmez-vous la distinction C-2a (collecte, L3) / C-2b (seuils de libération, L5), C-2 restant un intitulé général ?
-10. **D-3** : confirmez-vous que l'ordonnanceur est requis **avant L5** (et non avant L1) ? Il reste classé **Dépendance externe**, pas différable.
-11. **CU-1** : validez-vous la **scission proposée** en CU-1a (structure et champ marché, avant L4) et CU-1b (ouverture effective de la RDC, avant L6) ? Les identifiants ne sont créés qu'après votre accord.
+## 5. Points d'arbitrage (questions du 29/11 : **historiques**, état au 30/11)
+Ces questions ont été posées le 29/11. Celles que le registre du propriétaire du 30/11 tranche sont marquées **historique** ; elles sont conservées pour la traçabilité et ne sont plus à poser. « Tranché en principe » ne signifie pas clos techniquement.
+
+| # | Question du 29/11 | Réponse du 30/11 (registre) | Statut |
+|---|---|---|---|
+| 1 | P-7 : Partner Hub dans le périmètre ? règle ? | Inclus ; régime transitoire ; pas de nouvel accès payant sans paiement confirmé | **Historique** (principe tranché ; échéance et prestataire ouverts) |
+| 2 | O1 : autoriser **L0 seul** ; responsables DEP-9 ; seuil LB-5 | Inventaire en lecture seule autorisé **sous conditions** ; autorisation écrite et accès DEP-8 **non prouvés** ; seuil et approbateurs ouverts | **Ouvert** (conditions non remplies ; L0 non commencé) |
+| 3 | D-9 : exclusion de l'automatisation ? | Exclusion validée ; manuel avec preuve conservé | **Historique, close** |
+| 4 | LB-5 / RC-3 : un seul mécanisme et un seul seuil ? | Mécanisme commun validé ; demandeur ≠ approbateur | **Historique** pour le mécanisme ; **seuil et approbateurs ouverts** |
+| 5 | CU-3 : devise comptable de référence | USD proposée (gestion/consolidation), sous confirmation comptable qualifiée | **Historique** pour la proposition ; **confirmation comptable ouverte** |
+| 6 | Grappes à valider conjointement | M-2 close ; M-1, M-4 principes validés ; autres grappes : principes validés ; **grappe G4 non validable tant que LB-6 est en conflit** | **Partiellement historique** (voir carte des dépendances §2.2) |
+| 7 | D-15-NOM : valider ou remplacer `payments_simulation_enabled` | Nom validé | **Historique, close** |
+| 8 | P-6 : échéance « avant l'autorisation de L6 » | Le registre valide le principe (manuel, rappels, pas de prélèvement) mais **ne mentionne pas l'échéance** | **Ouvert** (échéance non confirmée) |
+| 9 | C-2 : distinction C-2a / C-2b, C-2 intitulé parent | Confirmé par le registre (§4.2) | **Historique** |
+| 10 | D-3 : ordonnanceur requis avant L5 ? | Méthode validée ; « destiné à L5 et L6 » ; fournisseur non choisi ; l'échéance exacte n'est pas reprise | **Partiellement historique** : fournisseur **ouvert** ; D-3 reste **Dépendance externe** |
+| 11 | CU-1 : scission CU-1a / CU-1b | Étapes A et B validées en principe ; **CU-1a/CU-1b non adoptés** (CU-1 conservé) | **Historique** pour les étapes ; identifiants **non créés** |
+
+**Questions encore ouvertes au 30/11** : arbitrage des identifiants LB-6, RC-1, RC-2 (conflit) ; collisions E-1..E-3 et MIG-1..5 ; échéance de P-6 ; conditions de O1/L0 ; paramètres, preuves externes et vérifications factuelles listés dans le rapport de réconciliation.
 
 ## 6. Incohérences documentaires
 | # | Incohérence | Traitement |
@@ -118,13 +123,13 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 |---|---|
 | Chaque décision listée par vous a une ligne dans la matrice | Oui (48 + P-7 = 49 identifiants uniques ; C-2 comptée une fois) |
 | D-13, D-14, D-14b, D-15 non traitées comme ouvertes | Oui : `D-15-NOM` est close depuis le 30/11 ; seule `O2-IMPL` reste non close (principe validé : évaluation seulement) |
-| Aucune décision en attente présentée comme validée | Oui : états « En attente », « Partiellement défini » ou « Prêt à valider » ; « Prêt à valider » ne vaut pas validation |
+| Aucun principe validé présenté comme clôture technique | Oui : seules M-2, D-9, D-15-NOM sont closes ; 40 principes restent non clos ; 3 conflits d'identifiants ; 3 inchangées (recomptage à partir de la matrice) |
 | Champs sans information marqués « à confirmer » | Oui |
 | Aucune conformité juridique affirmée | Oui |
-| Aucun solde fictif converti en argent réel | Oui (LB-6 : annulation par constat, jamais conversion) |
+| Aucun solde fictif converti en argent réel | Oui (aucun contenu LB-6 n'est tranché : **LB-6 est en conflit d'identifiant** ; la règle « jamais de conversion » vient des lots et du registre LB-1/LB-4) |
 | Un statut inconnu n'est jamais un échec automatique | Oui (RC-6 : défaut = jamais un échec sans preuve négative) |
 | Fichiers de code ou de configuration inchangés | Voir le rapport de livraison (diff limité à `docs/`) |
-| Chiffres exacts après correction : 49 ouvertes ; 6 bloquantes, 25 préalables, 7 différables, 11 dépendances externes | Oui (recalculés par script à partir de la matrice) |
+| Chiffres au 30/11 (v2.7) : 49 suivies = 3 closes + 40 principes validés non clos + 3 conflits + 3 inchangées ; non closes (46) : 4 bloquantes, 25 préalables, 6 différables, 11 dépendances externes ; 37 principes transverses à part. *Les chiffres 49 ouvertes / 6-25-7-11 du 29/11 sont historiques* | Oui (recalculés par script à partir de la matrice) |
 | Échéances des différables identiques dans les trois livrables | Oui |
 | Aucune dépendance réelle supprimée pour simplifier les grappes | Oui (liens extraits de la matrice ; lien faible CU-3→CU-4 conservé et qualifié) |
 | Tests exécutés | Aucun (documentation) |
@@ -138,7 +143,7 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 | **S2** avant L1 | M-1 (diff de L1) ; ~~M-2~~ (close le 30/11) ; M-4 (AC-34) ; M-5 (vérification factuelle) | — | Propriétaire | Annexe Alembic | **L1** |
 | **S3** avant L3 | RC-4, D-6, **C-2a** (preuves collectées), C-5/C-7 selon retenue | Données L0 colis | Propriétaire | Annexe Colis | **L3** |
 | **S4** avant L4 | P-7 (règle), P-1, P-3, P-4, P-5, **CU-1 étape A**, CU-6 | Liste des partenaires et devises (L0) ; **pas de prestataire réel nécessaire** | Propriétaire | Annexes partenaires, devises | **L4** |
-| **S5** avant L5 | C-1, **C-2b**, C-3, C-4, C-8, C-9, CU-3, CU-7 (Zambie), LB-1 à LB-4, LB-6, LB-7, RC-3, RC-7, **D-3**, O2-IMPL ; confirmation de l'exclusion de D-9 | Rapport d'exposition (L0) ; relevés prestataire | Propriétaire, comptable, conseil (à confirmer) | Annexes Colis, soldes, réconciliation | **L5** |
+| **S5** avant L5 | C-1, **C-2b**, C-3, C-4, C-8, C-9, CU-3, CU-7 (Zambie), LB-1 à LB-4, LB-6, LB-7, RC-3, RC-7, **D-3**, O2-IMPL ; D-9 (close le 30/11) | Rapport d'exposition (L0) ; relevés prestataire | Propriétaire, comptable, conseil (à confirmer) | Annexes Colis, soldes, réconciliation | **L5** |
 | **S6** avant L6 | D-11, D-12, CU-2, CU-5, CU-7 (RDC), **CU-1 étape B**, RC-1, RC-2, RC-6 ; différables **P-6**, CU-4 | Accès prestataire réel ; avis RDC | Propriétaire, prestataire, conseil (à confirmer) | Blueprint, devises | **L6** |
 | **S7** avant L7 | M-3, C-6 | — | Propriétaire | Blueprint | **L7** |
 

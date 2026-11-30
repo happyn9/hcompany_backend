@@ -86,6 +86,17 @@ Les liens sont **extraits de la colonne « Dépendances » de la matrice** (`PAY
 
 **Cycle retiré parce qu'il était artificiel (et non supprimé pour simplifier)** : CU-5 / D-9. La confirmation de l'exclusion (D-9) ne dépend plus de CU-5, D-11 ni CU-7 (ces trois ne conditionnent qu'une automatisation future, hors mission) ; CU-5 conserve sa dépendance à D-9 (il faut savoir si un canal automatique est dans le périmètre). **P-7 → L4 → P-7** est supprimé de la même façon : la règle P-7 se décide avant L4 sans en dépendre.
 
+### 2.3 Statut des grappes au 30/11 (registre du propriétaire ; aucun lien supprimé)
+| Grappe | Statuts des membres | Lecture |
+|---|---|---|
+| G1 M-1 / M-2 / M-4 | M-1 principe validé, non clos ; **M-2 close** ; M-4 principe validé, non clos | Cycle documentaire levé pour M-2 ; M-1 reste non clos (élément distinct du diff de L1) ; M-5 = information non vérifiée |
+| G2 C-1 / C-2b / C-3 / C-8 | principes validés (paliers, preuves, SLA, confirmation des deux parties) | Valeurs ouvertes, à fixer après L0 conjointement |
+| {C-2a, C-7} | principes validés | Durée de conservation (jours) ouverte |
+| G3 CU-3 / CU-4 | principes validés | Confirmation comptable qualifiée et sources de taux ouvertes |
+| G4 LB-3 / LB-6 / LB-7 | LB-3 et LB-7 principes validés ; **LB-6 identifiant en conflit** | **Grappe non validable tant que LB-6 n'est pas arbitré** ; LB-7 en dépend (registre) |
+| {LB-5, RC-3} | principes validés, mécanisme commun | Seuil et approbateurs ouverts |
+| {P-1, P-2}, {P-3, P-5}, {CU-6, P-7} | principes validés | Dates, délégué, rôles, échéance ouverts |
+
 
 ## 3. Décisions « racines » (débloquent le plus de choses)
 | Racine | Débloque (liens extraits de la matrice) |
