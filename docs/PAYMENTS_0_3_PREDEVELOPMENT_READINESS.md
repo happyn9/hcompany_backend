@@ -1,6 +1,6 @@
 # Mission 0.3 — État de préparation avant développement
 
-**Statut : DOCUMENT D'AUDIT du 29/11/2026, corrigé deux fois le 29/11 (cohérence ; blueprint v2.5 ; commits antérieurs `1302550`, `b37d357`, `7fbf26d`, `5dde7f9`). Documentation uniquement : aucun code, aucune migration, aucune configuration, aucun déploiement, aucune fusion, aucun test modifiant des données. H-Food et H-Money hors périmètre.**
+**Statut : DOCUMENT D'AUDIT du 29/11/2026, corrigé deux fois le 29/11 (cohérence), mis à jour le 30/11/2026 après arbitrages du propriétaire (blueprint v2.6 ; voir §10 et `PAYMENTS_0_3_OWNER_ARBITRATION_RECONCILIATION.md`) ; commits antérieurs `1302550`, `b37d357`, `7fbf26d`, `5dde7f9`). Documentation uniquement : aucun code, aucune migration, aucune configuration, aucun déploiement, aucune fusion, aucun test modifiant des données. H-Food et H-Money hors périmètre.**
 **Ce document n'autorise aucun lot. Il ne décide rien à la place du propriétaire. Aucun lot ne démarre sans votre autorisation écrite distincte.**
 
 Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complète), `PAYMENTS_0_3_DECISION_DEPENDENCY_MAP.md` (dépendances).
@@ -8,24 +8,24 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 ## 1. Chiffres
 | Mesure | Valeur |
 |---|---|
-| Décisions ouvertes demandées | 48 |
-| Décision ajoutée par l'audit (P-7, Partner Hub) | 1 |
-| **Total ouvert** | **49** (C-2 comptée **une fois** : intitulé général de C-2a et C-2b, pas une troisième décision ; 50 nœuds dans le graphe) |
-| Bloquantes | 6 : M-1, M-2, P-7, C-1, LB-5, D-15-NOM |
-| Préalables | 25 |
-| Différables | 7 : M-3, P-2, P-6, C-6, CU-4, D-9, O2-IMPL |
-| Dépendances externes | 11 : M-5, C-5, CU-2, CU-5, CU-7, LB-2, RC-1, RC-6, D-3, D-11, D-12 |
+| Décisions suivies (demandées + P-7 de l'audit) | **49** (C-2 comptée **une fois** ; 50 nœuds dans le graphe) |
+| **Au 30/11 : décisions closes** | **4** : M-1, M-2, D-9, D-15-NOM |
+| **Principes validés, non clos** | **5** : M-4, M-5, D-11, D-12, O2-IMPL |
+| **En attente, validation annoncée, contenu non transmis** | **36** : P-1 à P-7, C-1 à C-9, CU-1 à CU-7, LB-1 à LB-7, RC-1 à RC-6 |
+| **En attente, inchangées** | **4** : M-3, D-3, D-6, RC-7 |
+| Non closes par classe (45) | Bloquantes **3** (P-7, C-1, LB-5) ; Préalables **25** ; Différables **6** (M-3, P-2, P-6, C-6, CU-4, O2-IMPL) ; Dépendances externes **11** (M-5, C-5, CU-2, CU-5, CU-7, LB-2, RC-1, RC-6, D-3, D-11, D-12) |
+| Closes (4), classe d'origine | M-1, M-2, D-15-NOM : Bloquantes ; D-9 : Différable |
 | Décisions prises, non rouvertes | D-13, D-14, D-14b, D-15 |
 
 ## 2. État de préparation par lot
 | Lot | Prêt à être autorisé ? | Ce qui manque (rien n'est supposé) |
 |---|---|---|
 | **L0** audit lecture seule | **Oui sous réserve** de votre autorisation écrite et d'un accès en lecture (DEP-8) | Aucune décision bloquante ; **seul producteur du rapport O1 et de l'évaluation O2** ; alimente 12 autres décisions (P-1, P-3, CU-6, C-1, C-2b, C-3, C-9, RC-4, LB-1, LB-4, LB-7, O2-IMPL) |
-| **L2** blocage du simulé | **Non** | **D-15-NOM** ; **RC-5** (canal d'alerte minimal ; Sentry inactif sans DSN, état en production à confirmer). **Aucun inventaire de fonds dans L2** (responsabilité de L0) |
-| **L1** socle dormant | **Non** | **M-1, M-2, M-4, M-5** |
+| **L2** blocage du simulé | **Non** (aucune autorisation écrite de lot) | D-15-NOM **close le 30/11** ; reste **RC-5** (canal d'alerte minimal ; Sentry inactif sans DSN, état en production à confirmer). **Aucun inventaire de fonds dans L2** (responsabilité de L0) |
+| **L1** socle dormant | **Non** (aucune autorisation écrite de lot) | M-1, M-2 **closes le 30/11** ; **M-4** (principe validé : test AC-34 à définir) ; **M-5** (décision Session Pooler 5432 prise ; **vérification de la configuration réelle à confirmer**) |
 | **L3** services sur l'intent | **Non** | L1 ; RC-4, D-6, **C-2a** (preuves collectées), C-5 et C-7 selon les preuves retenues |
 | **L4** partenaires | **Non** | L1 ; **P-7** (règle), P-1, P-3, P-4, P-5, **CU-1 étape A** (structure et champ marché des offres), CU-6 ; liste issue de L0. **Pas de prestataire réel requis** (interface indépendante de L1 + fournisseur simulé hors production) |
-| **L5** grand livre actif | **Non** | L1, L3 ; **C-1, LB-5** ; **C-2b**, C-3, C-4, C-8, C-9 ; confirmation de l'exclusion de D-9 ; CU-3, CU-7 (Zambie) ; LB-1 à LB-4, LB-6, LB-7 ; RC-3, RC-7 ; **D-3 (ordonnanceur : premier besoin réel en L5)** |
+| **L5** grand livre actif | **Non** | L1, L3 ; **C-1, LB-5** ; **C-2b**, C-3, C-4, C-8, C-9 ; D-9 close le 30/11 ; CU-3, CU-7 (Zambie) ; LB-1 à LB-4, LB-6, LB-7 ; RC-3, RC-7 ; **D-3 (ordonnanceur : premier besoin réel en L5)** |
 | **L6** remboursements, réconciliation, RDC | **Non** | L5 ; prestataire réel (D-11, DEP-1) ; D-12 ; CU-2, CU-5, CU-7 (RDC) ; RC-1, RC-2, RC-6 ; **CU-1 étape B** (ouverture effective de la RDC) ; **P-6 et CU-4 (différables, à clore avant l'autorisation de L6)** |
 | **L7** clôture | **Non** | L3 à L6 ; M-3, C-6 à clore (D-9 n'est **pas** une condition de L7) |
 
@@ -49,6 +49,7 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 - **Décisions internes** : toutes les autres ; la fonction comptable pour CU-3 est à confirmer.
 
 ## 5. Points nécessitant toujours votre arbitrage
+*Mise à jour du 30/11 : les points 3 (D-9) et 7 (D-15-NOM) sont tranchés ; ils sont conservés ci-dessous pour l'historique. Voir §10 pour les points ouverts du 30/11.*
 1. **P-7** : le Partner Hub (plans Standard/Pro, fonctions « Premium ») est-il dans le périmètre de la Mission 0.3, et quelle règle (soumission à R3/R4 avec reprise transitoire des accès existants) ?
 2. **O1** : autorisez-vous **L0 seul** pour produire le rapport (inventaire des fonds), désignez-vous les responsables (DEP-9) et fixez-vous le seuil LB-5 ? Tant que ce n'est pas fait, la procédure O1 n'est pas applicable en pratique.
 3. **D-9** : confirmez-vous l'**exclusion de l'automatisation des versements** de la Mission 0.3 (choix documentaire proposé, non validé), le régime manuel avec preuve restant en vigueur ?
@@ -115,7 +116,7 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 | Vérification | Résultat |
 |---|---|
 | Chaque décision listée par vous a une ligne dans la matrice | Oui (48 + P-7 = 49 identifiants uniques ; C-2 comptée une fois) |
-| D-13, D-14, D-14b, D-15 non traitées comme ouvertes | Oui : seules `D-15-NOM` et `O2-IMPL` sont ouvertes |
+| D-13, D-14, D-14b, D-15 non traitées comme ouvertes | Oui : `D-15-NOM` est close depuis le 30/11 ; seule `O2-IMPL` reste non close (principe validé : évaluation seulement) |
 | Aucune décision en attente présentée comme validée | Oui : états « En attente », « Partiellement défini » ou « Prêt à valider » ; « Prêt à valider » ne vaut pas validation |
 | Champs sans information marqués « à confirmer » | Oui |
 | Aucune conformité juridique affirmée | Oui |
@@ -130,10 +131,10 @@ Documents associés : `PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` (matrice complè
 ## 8. Ordre recommandé des prochains travaux (recommandation, pas une décision)
 | Étape | Décisions à fermer | Informations à obtenir | Qui valide | Documents à actualiser | Lot qui pourra ensuite être autorisé |
 |---|---|---|---|---|---|
-| **S0** cadrage immédiat | D-15-NOM ; RC-5 (minimum) ; autorisation de **L0 seul** pour le rapport O1 | État de Sentry en production ; accès en lecture (DEP-8) | Propriétaire | Blueprint §9 | **L2** ; **L0** (indépendants l'un de l'autre) |
+| **S0** cadrage immédiat | ~~D-15-NOM~~ (close le 30/11) ; RC-5 (minimum) ; autorisation de **L0 seul** pour le rapport O1 | État de Sentry en production ; accès en lecture (DEP-8) | Propriétaire | Blueprint §9 | **L2** ; **L0** (indépendants l'un de l'autre) |
 | **S0b** application d'O1 (après le rapport de L0) | LB-5/RC-3 ; DEP-9 (responsables) | Rapport O1 de L0 | Propriétaire | Annexe soldes §4 | — (procédure, pas un lot) |
 | **S1** faits à obtenir (parallèle) | — | M-5 (pooler) ; ordonnanceur ; sauvegardes ; shortlist de prestataires ; démarrage de l'avis juridique | Propriétaire, hébergeur, conseil (à confirmer) | Annexes Alembic, réconciliation | — |
-| **S2** avant L1 | M-1, M-2, M-4, M-5 | — | Propriétaire | Annexe Alembic | **L1** |
+| **S2** avant L1 | ~~M-1, M-2~~ (closes le 30/11) ; M-4 (test AC-34) ; M-5 (vérification factuelle) | — | Propriétaire | Annexe Alembic | **L1** |
 | **S3** avant L3 | RC-4, D-6, **C-2a** (preuves collectées), C-5/C-7 selon retenue | Données L0 colis | Propriétaire | Annexe Colis | **L3** |
 | **S4** avant L4 | P-7 (règle), P-1, P-3, P-4, P-5, **CU-1 étape A**, CU-6 | Liste des partenaires et devises (L0) ; **pas de prestataire réel nécessaire** | Propriétaire | Annexes partenaires, devises | **L4** |
 | **S5** avant L5 | C-1, **C-2b**, C-3, C-4, C-8, C-9, CU-3, CU-7 (Zambie), LB-1 à LB-4, LB-6, LB-7, RC-3, RC-7, **D-3**, O2-IMPL ; confirmation de l'exclusion de D-9 | Rapport d'exposition (L0) ; relevés prestataire | Propriétaire, comptable, conseil (à confirmer) | Annexes Colis, soldes, réconciliation | **L5** |
@@ -144,3 +145,13 @@ Principe : **L2 (autonome) et L0 (lecture seule) peuvent précéder tout le rest
 
 ## 9. Interdiction maintenue
 Ce document ne démarre aucun lot. **L0, L1, L2 et tous les autres lots exigent votre autorisation écrite distincte.**
+
+## 10. Mise à jour du 30/11 : ce qui est réellement prêt, et ce qui ne l'est pas
+**La documentation n'est pas déclarée prête pour le développement.** Raisons :
+1. **DOC-4** (revue croisée finale) est la **méthode** retenue pour la validation finale ; elle **n'a pas été présentée ni validée** par le propriétaire. Ce n'est pas une validation déjà faite.
+2. **36 décisions** sont annoncées validées sans que leur contenu m'ait été transmis ; leur statut reste « en attente » tant que le registre de validation n'est pas fourni.
+3. Les familles **SEC, OPS, DATA, API, TEST, DOC** et les identifiants **MIG-1 à MIG-5**, **E-1 à E-3** (canaux de notification) ne correspondent à aucun contenu documenté ou entrent en collision avec des identifiants existants (voir le rapport §4).
+4. **M-5** : la décision (Session Pooler, port 5432) est prise, mais la **configuration réelle** n'est pas vérifiée (`.env` non lu). **D-11** : pawaPay est prioritaire en Zambie, mais **aucun contrat ni accès sandbox vérifié** ; couverture RDC à confirmer. **D-12** : aucun test en argent réel n'est autorisé ; le plan écrit manque.
+5. **Aucune autorisation d'implémenter n'existe** pour aucun lot (L0 à L7).
+
+Avant toute proposition de passage au développement, un **rapport précis** sera présenté : documents modifiés, incohérences résolues, points ouverts, dépendances externes (le rapport de réconciliation en est la base).

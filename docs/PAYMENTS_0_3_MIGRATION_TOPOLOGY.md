@@ -108,7 +108,7 @@ Script en lecture seule par défaut, `--apply` explicite, URL en argument, rejou
 ## 8. Décisions attendues
 | # | Décision | Recommandation |
 |---|---|---|
-| M-1 | Autoriser l'option 0, donc une ligne supplémentaire dans `entrypoint.sh` à l'étape de déploiement | Oui |
-| M-2 | Emplacement et nom de l'environnement (`alembic_payments/`) | Valider |
+| M-1 | Autoriser l'option 0, donc une ligne supplémentaire dans `entrypoint.sh` à l'étape de déploiement | Oui. **Close le 30/11** (arbitrage du propriétaire) ; aucune autorisation d'implémenter (L1) |
+| M-2 | Emplacement et nom de l'environnement (`alembic_payments/`, table `alembic_version_payments`) | **Close le 30/11** : noms validés |
 | M-3 | Convergence ultérieure (§5) : à planifier ou jamais | À planifier, après la clôture du P0 |
-| M-4 | Schéma de paiement absent en production : refus du démarrage ou paiements en « indisponible » | Mode « indisponible » (le reste de l'API continue) |
+| M-4 | Schéma de paiement absent en production : refus du démarrage ou paiements en « indisponible » | **Principe validé le 30/11** : paiements indisponibles, le reste de l'API continue, contrôle `payments_schema_ready` ; **non clos** tant que AC-34 n'est pas défini et passé. **Ceci n'est pas une séparation des accès à la base** |

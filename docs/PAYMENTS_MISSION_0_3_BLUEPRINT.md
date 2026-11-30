@@ -1,6 +1,6 @@
-# Mission 0.3 — Blueprint de sécurisation des paiements et des flux financiers (version 2.5)
+# Mission 0.3 — Blueprint de sécurisation des paiements et des flux financiers (version 2.6)
 
-**Statut : PROPOSITION, version 2.5 du 29/11/2026 (architecture v2 validée comme base ; D-13, D-14, D-14b et D-15 tranchées). Aucun développement, aucune migration, aucun déploiement, aucune fusion. En attente de validation écrite avant le premier lot.**
+**Statut : PROPOSITION, version 2.6 du 30/11/2026 (architecture v2 validée comme base ; D-13, D-14, D-14b et D-15 tranchées ; arbitrages du 30/11 intégrés pour les seuls contenus transmis). Aucun développement, aucune migration, aucun déploiement, aucune fusion. En attente de validation écrite avant le premier lot.**
 Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, réserves, règles de change, grand livre), Flutter/Rafiki, variables de production.
 
 **Documents liés (annexes de ce blueprint)**
@@ -13,6 +13,7 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | `docs/PAYMENTS_0_3_ALEMBIC_ISOLATED_ENV_ANALYSIS.md` | Analyse technique de l'environnement Alembic indépendant (PostgreSQL, tables de version, déploiements, sauvegardes, restaurations, tests ; comparaison avec la fusion classique) |
 | `docs/PAYMENTS_0_3_LEDGER_OPENING_BALANCES.md` | Migration comptable des soldes historiques (provenance, réconciliation, écritures d'ouverture, gel ciblé D-14) |
 | `docs/PAYMENTS_0_3_RECONCILIATION_AND_RECOVERY.md` | Réconciliation et reprise (preuve suffisante, reprise après panne, délais, idempotence, alertes) |
+| `docs/PAYMENTS_0_3_OWNER_ARBITRATION_RECONCILIATION.md` | Rapport de réconciliation après arbitrages du 30/11 (intégrés, ambigus, contradictions, comptes) |
 | `docs/PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md` | Matrice de clôture de toutes les décisions ouvertes (49) : proposition, alternatives, risque, dépendances, lot, échéance, critère de clôture |
 | `docs/PAYMENTS_0_3_DECISION_DEPENDENCY_MAP.md` | Dépendances entre décisions et lots, grappes, dépendances externes |
 | `docs/PAYMENTS_0_3_PREDEVELOPMENT_READINESS.md` | État de préparation par lot, arbitrages demandés, incohérences, ordre recommandé |
@@ -28,6 +29,7 @@ Exclus et non modifiés : **H-Food** (totalement), **H-Money** (architecture, r�
 | **v2.3 (29/11)** | Audit de clôture des décisions : matrice, carte des dépendances, état de préparation. **P-7** (Partner Hub) ajoutée au registre ; recommandation CU-3 reformulée (aucune devise comptable imposée sans justification) ; identifiants `CG-P1` à `CG-P5` dans l'annexe Colis. **Aucune décision prise par ce document** |
 | **v2.4 (29/11)** | Corrections de cohérence : rapport O1 attribué à **L0 seul** (point f retiré du lot 2) ; D-9 : exclusion de la Mission 0.3 proposée (à confirmer) ; P-6 : échéance « avant l'autorisation de L6 » ; P-7 : dépendance à D-11/DEP-1 précisée (L4 sans prestataire réel) ; C-2 scindée en C-2a (collecte, L3) et C-2b (seuils, L5) ; grappes G1 à G4 détaillées dans la carte des dépendances. **Aucune décision prise** |
 | **v2.5 (29/11)** | Dernière passe de cohérence : graphe de dépendances corrigé (P-7 : décision avant L4, sans cycle avec L4 ; D-11/DEP-1 **conditionnelles** pour P-6 prélèvement et P-7 activation en production) ; **D-3 : avant L5** (registre et DEP-3 alignés) ; **C-2 = intitulé général** de C-2a et C-2b ; **D-9** : confirmation de l'exclusion sans dépendance, régime manuel conservé, automatisation future hors mission ; formulations **O1** corrigées (le rapport n'existe pas encore ; D-14 reste applicable en attendant) ; titre aligné. **Aucune décision prise** |
+| **v2.6 (30/11)** | Réconciliation documentaire après arbitrages du propriétaire. **Closes** : M-1, M-2 (environnement `alembic_payments/`, table `alembic_version_payments`), D-9 (versements automatisés exclus, manuels avec preuve conservés), D-15-NOM (`payments_simulation_enabled`, booléen, défaut faux). **Principes validés, non clos** : M-4 (`payments_schema_ready`, test AC-34 à passer), M-5 (Session Pooler 5432 ; configuration réelle à vérifier), D-11 (pawaPay prioritaire en Zambie, RDC à confirmer, interface multi-prestataires ; contrat et sandbox absents), D-12 (recette après sandbox, plan écrit, aucun test en argent réel), O2-IMPL (évaluation seulement). **36 décisions** annoncées validées dont le contenu n'a pas été transmis : statut « En attente : validation annoncée, contenu non transmis ». Aucun identifiant créé ; ambiguïtés signalées (rapport de réconciliation). Aucune autorisation de lot. |
 
 ## 0. Règles et décisions intégrées
 
@@ -388,7 +390,7 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 
 ## 9. Registre des décisions
 
-**Lecture** : « **Prise** » = validée explicitement par le propriétaire par écrit. « **En attente** » = proposition seulement. **Aucune décision en attente n'est supposée approuvée** ; les recommandations ci-dessous ne valent pas autorisation.
+**Lecture** : « **Prise** » = validée explicitement par le propriétaire par écrit. « **En attente** » = proposition seulement. **Statuts au 30/11** : **Close** (décision tranchée, critère de clôture documentaire satisfait) ; **Principe validé, non clos** (validé, mais une information factuelle, un test, un contrat ou un plan manque) ; **En attente : validation annoncée, contenu non transmis** ; **En attente** (inchangée). Un principe validé n'est pas une preuve externe. **Aucune autorisation d'implémenter n'existe pour aucun lot.** **Aucune décision en attente n'est supposée approuvée** ; les recommandations ci-dessous ne valent pas autorisation.
 
 ### 9.1 Décisions prises
 | Décision | Proposition | Risque | Recommandation | Statut |
@@ -407,41 +409,41 @@ Chaque lot : branche dédiée, PR **non fusionnée**, aucun déploiement, rappor
 ### 9.2 Décisions en attente (aucune n'est présumée approuvée)
 | # | Proposition | Risque | Recommandation | Statut |
 |---|---|---|---|---|
-| **M-1** | Environnement Alembic séparé `alembic_payments/` (une ligne dans `entrypoint.sh`) | Deux environnements à exploiter (RK-9) ; sans lui, L1 bloqué (DEP-4) | Oui (option 0) | **En attente** |
-| M-2 | Emplacement et nom `alembic_payments/`, table `alembic_version_payments` | Collision de noms | Valider | **En attente** |
+| **M-1** | Environnement Alembic séparé `alembic_payments/` (une ligne dans `entrypoint.sh`) | Deux environnements à exploiter (RK-9) ; sans lui, L1 bloqué (DEP-4) | Oui (option 0) | **Close (30/11)** ; implémentation non autorisée |
+| M-2 | Emplacement et nom `alembic_payments/`, table `alembic_version_payments` | Collision de noms | Valider | **Close (30/11)** : noms validés ; implémentation non autorisée |
 | M-3 | Convergence ultérieure vers un graphe unique | Dette durable si jamais planifiée | À planifier après clôture du P0 | **En attente** |
-| M-4 | Schéma de paiement absent en production : paiements « indisponibles », le reste de l'API continue | Refuser le démarrage couperait toute l'API | Mode « indisponible » | **En attente** |
-| M-5 | Pooler de connexions utilisé au déploiement (verrou consultatif) | Verrou perdu en mode transaction | Répondre avant L1 | **En attente** |
-| **P-1** | Date et durée de la revue transitoire des partenaires | Coupure ou laxisme prolongé | Durée courte fixée après liste L0 | **En attente** |
-| P-2 | À l'échéance : file « à décider » (ou coupure après préavis) | Coupure d'accès à de vrais partenaires (RK-3) | File « à décider », aucune coupure automatique | **En attente** |
-| P-3 | Qui valide la liste et chaque conversion | Conversions injustifiées | Le propriétaire | **En attente** |
-| P-4 | Durée et périmètre de l'essai (aujourd'hui 7 jours) | Essais répétés | Essai unique, 7 jours | **En attente** |
-| P-5 | Qui peut accorder une autorisation administrative | Accès sans paiement | Rôle restreint, motif obligatoire | **En attente** |
-| P-6 | Renouvellements : rappels manuels ou prélèvement | Expiration silencieuse | Rappels manuels d'abord (aucun prestataire réel) ; **prélèvement conditionné par D-11 et DEP-1** ; à clore avant l'autorisation de L6 | **En attente** |
-| P-7 | **(identifiée par l'audit du 29/11)** Plans Standard/Pro et fonctions « Premium » du Partner Hub activés par un administrateur sans paiement : dans ou hors périmètre, et règle | Accès payant sans paiement confirmé (R3/R4 non couvertes pour ce module) | Soumettre ces activations à R3/R4 avec reprise transitoire ; à arbitrer ; **décision à prendre avant L4** ; **L4 sans prestataire réel** (interface indépendante) ; D-11 et DEP-1 **conditionnent seulement l'activation effective** d'un accès payant en production | **En attente** |
-| **C-1** | Durées de contestation par catégorie/palier (après données L0) | Trop court : litiges ; trop long : trésorerie des agences (RK-10) | Aucune valeur par défaut ; rien libéré tant que non fixé | **En attente** |
-| C-2 | **Intitulé général**, non une décision distincte : **C-2a** (L3) preuves collectées et stockées ; **C-2b** (L5) seuils de valeur et preuves conditionnant la libération financière | Fraude vs friction | Preuves E-1..E-6 par palier ; seuils après L0 | **En attente** |
-| C-3 | SLA de réponse de l'agence et délai de décision admin | Dossiers bloqués | À fixer après L0 | **En attente** |
-| C-4 | Retour à l'expéditeur et frais | Litiges de coûts | À fixer | **En attente** |
-| C-5 | SMS au destinataire (coût, prestataire DEP-7) | Preuve E-2 indisponible | Oui si prestataire disponible | **En attente** |
-| C-6 | Géolocalisation de l'agent (consentement) | Vie privée | Optionnelle, avec consentement | **En attente** |
-| C-7 | Durée de conservation des photos | Vie privée / stockage | Courte, bornée | **En attente** |
-| C-8 | Libération anticipée : qui confirme | Fraude | Destinataire et expéditeur | **En attente** |
-| C-9 | T_max d'absence de preuve | Fonds bloqués indéfiniment | Escalade humaine, jamais libération auto | **En attente** |
-| **CU-1** | Services ouverts par marché et calendrier | Ouverture prématurée de la RDC | Zambie d'abord | **En attente** |
-| CU-2 | Encaissement RDC (USD seul ou autre) | Moyen de paiement non codé (RK-8) | USD seul | **En attente** |
-| CU-3 | Devise comptable de référence | Écarts de conversion ; rapports incohérents | Aucune devise imposée sans justification comptable et validation explicite (ZMW est le pivot d'affichage actuel, pas une décision comptable) | **En attente** |
-| CU-4 | Source des taux et qui les saisit | Taux erronés | Table propre `payment_fx_rate`, saisie par rôle restreint | **En attente** |
-| CU-5 | Règlement des bénéficiaires congolais en USD : canal | Réglementaire | Après avis DEP-6 | **En attente** |
-| CU-6 | Devise historique des offres partenaires existantes | Offres sans devise | `unknown` ⇒ refus jusqu'à confirmation | **En attente** |
-| CU-7 | Traitement fiscal et réglementaire | Hors périmètre | Avis juridique (DEP-6) | **En attente** |
-| LB-1..LB-7 | Comptes de démonstration ; source des relevés ; communication aux bénéficiaires ; retraits déjà versés ; double approbation ; annulation des soldes simulés ; date de bascule (annexe soldes) | Exposition financière ; bénéficiaires trompés | Voir annexe | **En attente** |
-| RC-1..RC-7 | Barème d'interrogation ; seuils d'alerte et `T_max` ; double approbation ; `T_hold_max` ; canaux d'alerte ; sémantique « introuvable » ; RPO/RTO | Écarts non résolus ; ressources bloquées | Valeurs proposées dans l'annexe | **En attente** |
+| M-4 | Schéma de paiement absent en production : paiements « indisponibles », le reste de l'API continue | Refuser le démarrage couperait toute l'API | Mode « indisponible » | **Principe validé (30/11), non clos** : test AC-34 à passer ; implémentation non autorisée |
+| M-5 | Pooler de connexions utilisé au déploiement (verrou consultatif) | Verrou perdu en mode transaction | Répondre avant L1 | **Principe validé (30/11), non clos** : Session Pooler 5432 décidé ; **vérification de la configuration réelle à confirmer** |
+| **P-1** | Date et durée de la revue transitoire des partenaires | Coupure ou laxisme prolongé | Durée courte fixée après liste L0 | **En attente : validation annoncée, contenu non transmis** |
+| P-2 | À l'échéance : file « à décider » (ou coupure après préavis) | Coupure d'accès à de vrais partenaires (RK-3) | File « à décider », aucune coupure automatique | **En attente : validation annoncée, contenu non transmis** |
+| P-3 | Qui valide la liste et chaque conversion | Conversions injustifiées | Le propriétaire | **En attente : validation annoncée, contenu non transmis** |
+| P-4 | Durée et périmètre de l'essai (aujourd'hui 7 jours) | Essais répétés | Essai unique, 7 jours | **En attente : validation annoncée, contenu non transmis** |
+| P-5 | Qui peut accorder une autorisation administrative | Accès sans paiement | Rôle restreint, motif obligatoire | **En attente : validation annoncée, contenu non transmis** |
+| P-6 | Renouvellements : rappels manuels ou prélèvement | Expiration silencieuse | Rappels manuels d'abord (aucun prestataire réel) ; **prélèvement conditionné par D-11 et DEP-1** ; à clore avant l'autorisation de L6 | **En attente : validation annoncée, contenu non transmis** |
+| P-7 | **(identifiée par l'audit du 29/11)** Plans Standard/Pro et fonctions « Premium » du Partner Hub activés par un administrateur sans paiement : dans ou hors périmètre, et règle | Accès payant sans paiement confirmé (R3/R4 non couvertes pour ce module) | Soumettre ces activations à R3/R4 avec reprise transitoire ; à arbitrer ; **décision à prendre avant L4** ; **L4 sans prestataire réel** (interface indépendante) ; D-11 et DEP-1 **conditionnent seulement l'activation effective** d'un accès payant en production | **En attente : validation annoncée, contenu non transmis** |
+| **C-1** | Durées de contestation par catégorie/palier (après données L0) | Trop court : litiges ; trop long : trésorerie des agences (RK-10) | Aucune valeur par défaut ; rien libéré tant que non fixé | **En attente : validation annoncée, contenu non transmis** |
+| C-2 | **Intitulé général**, non une décision distincte : **C-2a** (L3) preuves collectées et stockées ; **C-2b** (L5) seuils de valeur et preuves conditionnant la libération financière | Fraude vs friction | Preuves E-1..E-6 par palier ; seuils après L0 | **En attente : validation annoncée, contenu non transmis** (C-2a, C-2b) |
+| C-3 | SLA de réponse de l'agence et délai de décision admin | Dossiers bloqués | À fixer après L0 | **En attente : validation annoncée, contenu non transmis** |
+| C-4 | Retour à l'expéditeur et frais | Litiges de coûts | À fixer | **En attente : validation annoncée, contenu non transmis** |
+| C-5 | SMS au destinataire (coût, prestataire DEP-7) | Preuve E-2 indisponible | Oui si prestataire disponible | **En attente : validation annoncée, contenu non transmis** |
+| C-6 | Géolocalisation de l'agent (consentement) | Vie privée | Optionnelle, avec consentement | **En attente : validation annoncée, contenu non transmis** |
+| C-7 | Durée de conservation des photos | Vie privée / stockage | Courte, bornée | **En attente : validation annoncée, contenu non transmis** |
+| C-8 | Libération anticipée : qui confirme | Fraude | Destinataire et expéditeur | **En attente : validation annoncée, contenu non transmis** |
+| C-9 | T_max d'absence de preuve | Fonds bloqués indéfiniment | Escalade humaine, jamais libération auto | **En attente : validation annoncée, contenu non transmis** |
+| **CU-1** | Services ouverts par marché et calendrier | Ouverture prématurée de la RDC | Zambie d'abord | **En attente : validation annoncée, contenu non transmis** |
+| CU-2 | Encaissement RDC (USD seul ou autre) | Moyen de paiement non codé (RK-8) | USD seul | **En attente : validation annoncée, contenu non transmis** |
+| CU-3 | Devise comptable de référence | Écarts de conversion ; rapports incohérents | Aucune devise imposée sans justification comptable et validation explicite (ZMW est le pivot d'affichage actuel, pas une décision comptable) | **En attente : validation annoncée, contenu non transmis** |
+| CU-4 | Source des taux et qui les saisit | Taux erronés | Table propre `payment_fx_rate`, saisie par rôle restreint | **En attente : validation annoncée, contenu non transmis** |
+| CU-5 | Règlement des bénéficiaires congolais en USD : canal | Réglementaire | Après avis DEP-6 | **En attente : validation annoncée, contenu non transmis** |
+| CU-6 | Devise historique des offres partenaires existantes | Offres sans devise | `unknown` ⇒ refus jusqu'à confirmation | **En attente : validation annoncée, contenu non transmis** |
+| CU-7 | Traitement fiscal et réglementaire | Hors périmètre | Avis juridique (DEP-6) | **En attente : validation annoncée, contenu non transmis** |
+| LB-1..LB-7 | Comptes de démonstration ; source des relevés ; communication aux bénéficiaires ; retraits déjà versés ; double approbation ; annulation des soldes simulés ; date de bascule (annexe soldes) | Exposition financière ; bénéficiaires trompés | Voir annexe | **En attente : validation annoncée, contenu non transmis** |
+| RC-1..RC-7 | Barème d'interrogation ; seuils d'alerte et `T_max` ; double approbation ; `T_hold_max` ; canaux d'alerte ; sémantique « introuvable » ; RPO/RTO | Écarts non résolus ; ressources bloquées | Valeurs proposées dans l'annexe | **En attente : validation annoncée, contenu non transmis** pour RC-1 à RC-6 ; **RC-7 : non cité le 30/11, en attente inchangée** |
 | D-3 | Ordonnanceur externe (besoin réel : L5, puis L6 ; ni L1 ni, à confirmer, L3) | Libérations et reprises non exécutées (DEP-3) | Choisir **avant L5** | **En attente** |
 | D-6 | Logement « sur demande » | Réservation payante à 0 | Flux « demander un prix » | **En attente** |
-| D-9 | **Confirmer l'exclusion de l'automatisation des versements** de la Mission 0.3 ; régime **manuel avec preuve** conservé ; automatisation future hors mission (conditionnelle à D-11, CU-5, CU-7) | Blanc dans le registre si non confirmée | Confirmer avant L5, sans dépendance à D-11, CU-5 ni CU-7 | **En attente** (confirmation) |
-| D-11 | Choix du prestataire de paiement | Aucune preuve réelle (DEP-1) | À fixer par le propriétaire | **En attente** |
-| D-12 | Recette en conditions réelles | Non prouvé sans elle | Par le propriétaire, L6 | **En attente** |
+| D-9 | **Confirmer l'exclusion de l'automatisation des versements** de la Mission 0.3 ; régime **manuel avec preuve** conservé ; automatisation future hors mission (conditionnelle à D-11, CU-5, CU-7) | Blanc dans le registre si non confirmée | Confirmer avant L5, sans dépendance à D-11, CU-5 ni CU-7 | **Close (30/11)** : exclusion de l'automatisation confirmée ; manuel avec preuve conservé |
+| D-11 | Choix du prestataire de paiement | Aucune preuve réelle (DEP-1) | À fixer par le propriétaire | **Principe validé (30/11), non clos** : pawaPay prioritaire en Zambie ; couverture RDC à confirmer ; interface multi-prestataires ; contrat et accès sandbox absents |
+| D-12 | Recette en conditions réelles | Non prouvé sans elle | Par le propriétaire, L6 | **Principe validé (30/11), non clos** : recette H-Company après sandbox, plan écrit à produire ; aucun test en argent réel autorisé par cette décision seule |
 
 ### 9.3 Ce qui est requis avant tout lot
 La **matrice de clôture** (`PAYMENTS_0_3_DECISION_CLOSURE_MATRIX.md`) détaille chaque décision ouverte (proposition, alternatives, risque, dépendances, échéance, critère de clôture) ; elle ne décide rien.
@@ -456,7 +458,7 @@ Votre **validation écrite** pour chaque lot. Le **lot 2 n'est pas commencé** :
 | **Conséquences opérationnelles** | Démonstrations sur staging ; staging jamais restauré depuis la production sans anonymisation | Soldes présentés en vérifié / en vérification / simulé ; retraits partiels possibles | Une fois le rapport de L0 disponible : rapport lecture seule avant chaque validation ; responsables nommés (DEP-9) ; journal des décisions ; données de lecture (DEP-8). **Avant** : D-14 applicable, sans inventaire supposé | Dev/CI/démo doivent activer explicitement la simulation (RK-16) ; production : alerte A-9 si tentative |
 | **Conséquences techniques** | Lot 2 : refus 503 propre en production sans clés ; l'API démarre | Aucune au lot 2 ; grand livre `REAL`/`SIMULATED`/`LEGACY_UNVERIFIED` au lot 5 | Aucune (documentaire) ; O2 si décidé plus tard : changement de code séparé, validé par écrit | Lot 2 : suppression du déclenchement par absence de clé ; paramètre d'activation ; test de matrice |
 | **Limites** | « Données fictives » en staging n'est pas vérifiable par le code : repose sur la procédure et la séparation des bases (RK-15) | Le ciblage par objet est impossible pour les colis et les objets sans `checkout_id` : isolés en bloc | Un rapport n'est **pas** un blocage technique (RK-17) ; fiabilité limitée par la qualité des données (RK-18) | Le nom du paramètre n'est **pas** fixé (proposition : `payments_simulation_enabled`, booléen, défaut faux — à vérifier avec l'architecture existante) ; une valeur d'`environment` nouvelle (ex. staging) reste à définir |
-| **Statut** | Prise | Prise | Prise ; O2 implémentation **non autorisée** | Prise ; nom de variable **en attente** |
+| **Statut** | Prise | Prise | Prise ; **O2 = évaluation seulement (confirmé le 30/11, `O2-IMPL` principe validé, non clos)** ; implémentation **non autorisée** | Prise ; **nom du paramètre tranché le 30/11 : `payments_simulation_enabled`, booléen, défaut `false` (`D-15-NOM` close)** |
 | **Critères de vérification** | AC-31 | AC-32 ; LB-AC-1 à 10 | AC-37, AC-38 ; LB-AC-11, 12 | AC-35, AC-36 ; alertes A-9, A-10, A-12 |
 
 **Cohérence** : D-15 précise D-13 sans l'affaiblir (D-13 : production interdite ; D-15 : même avec paramètre d'activation). D-14b applique D-14 sans blocage arbitraire. AC-31 et AC-32 restent inchangés ; AC-35 à AC-38 les complètent. Dans AC-31, « simulation permise » (dev, staging) s'entend **sous activation explicite** (AC-35).
