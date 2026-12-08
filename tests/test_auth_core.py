@@ -81,10 +81,93 @@ def test_otp_login_and_password_reset(client):
     tok = ok.json()["access_token"]
     assert client.post("/api/v1/auth/reset-password", json={"new_password": "nouveau123"}, headers={"Authorization": f"Bearer {tok}"}).status_code == 200
     assert _login(client, "cleo@example.com", "nouveau123").status_code == 200
-    # compte inconnu : réponse neutre, aucun e-mail
+    # compte inconnu : réponse neutre, aucun e-mail pour reset_password / register
+    # (pour `login`, voir test_otp_login_creates_account_after_verification)
     sent.clear()
-    assert client.post("/api/v1/auth/otp/request", json={"identifier": "nobody@example.com", "channel": "email", "purpose": "login"}).status_code == 202
+    for purpose in ("reset_password", "register"):
+        assert client.post("/api/v1/auth/otp/request", json={"identifier": "nobody@example.com", "channel": "email", "purpose": purpose}).status_code == 202
     assert sent == []
+
+
+def _otp(client, email, purpose="login"):
+    sent.clear()
+    r = client.post("/api/v1/auth/otp/request", json={"identifier": email, "channel": "email", "purpose": purpose})
+    assert r.status_code == 202
+    if not sent:
+        return None
+    return [c for c in sent[0][1].split() if c.rstrip(".").isdigit()][0].rstrip(".")
+
+
+def _verify(client, email, code, purpose="login", mobile=True):
+    headers = {"x-client-type": "mobile"} if mobile else {}
+    return client.post("/api/v1/auth/otp/verify", json={"identifier": email, "channel": "email", "purpose": purpose, "code": code}, headers=headers)
+
+
+def _auth_user(email):
+    with Session(engine) as s:
+        return s.exec(select(AuthUser).where(AuthUser.email == email)).first()
+
+
+def test_otp_login_creates_account_after_verification(client):
+    """BE-1 (Rafiki) : connexion par code sans compte préalable ni mot de passe."""
+    email = "nouvelle@example.com"
+    code = _otp(client, email)
+    assert code is not None and sent[0][0] == email
+    # demander un code ne crée aucun compte
+    assert _auth_user(email) is None
+    # mauvais code : toujours aucun compte
+    assert _verify(client, email, "000000").status_code == 400
+    assert _auth_user(email) is None
+
+    client.cookies.clear()
+    r = _verify(client, email, code)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["refresh_token"] and body["user"]["email"] == email
+    assert body["user"]["is_verified"] is True and body["user"]["role"] == "client"
+    assert "refresh_token" not in r.cookies  # client mobile : pas de cookie
+    a = _auth_user(email)
+    assert a is not None and a.is_verified and a.hashed_password is None
+    with Session(engine) as s:
+        assert s.exec(select(User).where(User.email == email)).one().auth_uid == a.id
+    me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"})
+    assert me.status_code == 200 and me.json()["email"] == email
+    # pas de mot de passe : la connexion par mot de passe échoue
+    assert _login(client, email, "nimportequoi1").status_code == 401
+
+    # reconnexion par code : même compte, aucun doublon
+    code2 = _otp(client, email)
+    r2 = _verify(client, email, code2)
+    assert r2.status_code == 200 and r2.json()["user"]["id"] == body["user"]["id"]
+    with Session(engine) as s:
+        assert len(s.exec(select(AuthUser).where(AuthUser.email == email)).all()) == 1
+
+
+def test_otp_login_existing_password_account_unchanged(client):
+    client.post("/api/v1/auth/register", json={"email": "fanny@example.com", "password": "motdepasse1"})
+    before = _auth_user("fanny@example.com")
+    code = _otp(client, "fanny@example.com")
+    r = _verify(client, "fanny@example.com", code)
+    assert r.status_code == 200
+    after = _auth_user("fanny@example.com")
+    assert after.id == before.id and after.hashed_password == before.hashed_password
+    assert _login(client, "fanny@example.com", "motdepasse1").status_code == 200
+
+
+def test_otp_login_rejects_invalid_address(client):
+    for bad in ("x@", "@example.com", "a b@example.com"):
+        assert _otp(client, bad) is None
+
+
+def test_otp_email_quota(client):
+    from app.config import settings
+    email = "quota@example.com"
+    codes = [_otp(client, email) for _ in range(settings.otp_email_max_per_window)]
+    assert all(codes)
+    # au-delà : réponse toujours neutre (202), mais plus aucun code
+    assert _otp(client, email) is None
+    # la limite est par adresse : une autre adresse n'est pas touchée
+    assert _otp(client, "autre-quota@example.com") is not None
 
 
 def test_change_password(client):
