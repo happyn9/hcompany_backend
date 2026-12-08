@@ -10,8 +10,10 @@ from typing import Optional
 from urllib.parse import urlencode
 
 import bcrypt
+from email_validator import EmailNotValidError, validate_email
 from fastapi import HTTPException
 from jose import JWTError, jwt
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.auth_core import store
@@ -21,6 +23,13 @@ from app.config import settings
 ALGORITHM = "HS256"
 ISSUER = "h-company-auth"
 OTP_PURPOSES = ("login", "register", "reset_password", "admin_confirm")
+# Connexion par code e-mail sans mot de passe (Rafiki, BE-1) : pour `login`, un code est
+# envoyé même si l'adresse n'a pas encore de compte, et le compte est créé, déjà
+# vérifié, quand le code est validé. La possession de l'adresse est donc prouvée
+# avant toute création ; aucun compte n'est créé à la simple demande de code.
+SIGNUP_PURPOSES = ("login",)
+# Purposes soumis à la limite d'envoi par adresse (`admin_confirm` a ses propres garde-fous).
+EMAIL_LIMITED_PURPOSES = ("login", "register", "reset_password")
 
 # --- Mots de passe ----------------------------------------------------------------
 
@@ -136,9 +145,31 @@ def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 
+def _valid_email(email: str) -> bool:
+    try:
+        validate_email(email, check_deliverability=False)
+        return True
+    except EmailNotValidError:
+        return False
+
+
+def _email_quota_ok(email: str, purpose: str) -> bool:
+    if purpose not in EMAIL_LIMITED_PURPOSES:
+        return True
+    n = store.increment(f"otp_sent:{purpose}:{email.lower()}", settings.otp_email_window_minutes * 60)
+    return n <= settings.otp_email_max_per_window
+
+
 def create_otp(session: Session, email: str, purpose: str) -> Optional[str]:
-    """Renvoie le code à envoyer, ou None si aucun compte (réponse neutre côté appelant)."""
-    if purpose not in OTP_PURPOSES or not _by_email(session, email):
+    """Renvoie le code à envoyer, ou None (réponse neutre côté appelant) : purpose inconnu,
+    aucun compte (sauf `login`, voir SIGNUP_PURPOSES), adresse invalide ou limite par
+    adresse atteinte."""
+    if purpose not in OTP_PURPOSES:
+        return None
+    if not _by_email(session, email):
+        if purpose not in SIGNUP_PURPOSES or not _valid_email(email):
+            return None
+    if not _email_quota_ok(email, purpose):
         return None
     code = "".join(secrets.choice("0123456789") for _ in range(settings.otp_length))
     session.add(AuthOTP(identifier=email, purpose=purpose, code_hash=_hash_otp(code),
@@ -158,12 +189,28 @@ def verify_otp(session: Session, email: str, purpose: str, code: str) -> dict:
     if not valid:
         raise HTTPException(status_code=400, detail="Code invalide ou expiré.")
     user = _by_email(session, email)
+    if not user and purpose in SIGNUP_PURPOSES:
+        user = _create_verified(session, email)
     if not user:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
     user.is_verified = True
     session.add(user)
     session.commit()
     return issue_tokens(user)
+
+
+def _create_verified(session: Session, email: str) -> AuthUser:
+    """Compte sans mot de passe, créé après validation d'un code envoyé à cette adresse.
+    En cas de création concurrente (deux validations simultanées), on reprend le compte existant."""
+    user = AuthUser(email=email, is_verified=True)
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        return _by_email(session, email)
+    session.refresh(user)
+    return user
 
 
 def _user_from_access(session: Session, access_token: str) -> AuthUser:

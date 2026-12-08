@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     otp_length: int = 6
     otp_expire_minutes: int = 10
     otp_max_attempts: int = 5
+    # Codes envoyés à une même adresse (login, register, reset_password) : au-delà,
+    # la demande reste neutre (202) mais aucun code n'est créé ni envoyé. Complète
+    # la limite par IP, indispensable depuis que `login` crée le compte (BE-1).
+    otp_email_max_per_window: int = 5
+    otp_email_window_minutes: int = 15
 
     # --- Email (SMTP) ---
     smtp_host: Optional[str] = None
