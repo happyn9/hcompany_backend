@@ -20,6 +20,9 @@ from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
 from app.services.rate_limit import limiter  # noqa: E402
 
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+
 limiter.enabled = False
 sent = []
 
@@ -85,6 +88,93 @@ def test_otp_login_and_password_reset(client):
     sent.clear()
     assert client.post("/api/v1/auth/otp/request", json={"identifier": "nobody@example.com", "channel": "email", "purpose": "login"}).status_code == 202
     assert sent == []
+
+
+def _insert_legacy(email, password="ancien1234", **kw):
+    """Compte créé AVANT la normalisation : adresse enregistrée telle que saisie."""
+    with Session(engine) as s:
+        u = AuthUser(email=email, hashed_password=central.hash_password(password), **kw)
+        s.add(u)
+        s.commit()
+        s.refresh(u)
+        return u.id
+
+
+def _code_from_sent():
+    return [c for c in sent[0][1].split() if c.rstrip(".").isdigit()][0].rstrip(".")
+
+
+def test_new_accounts_stored_normalized_and_case_insensitive(client):
+    """BE-3 : un nouveau compte est enregistré en minuscules ; aucune variante de casse ne crée de doublon."""
+    r = client.post("/api/v1/auth/register", json={"email": "  Mixte.Case@Example.COM ", "password": "motdepasse1"})
+    assert r.status_code == 201 and r.json()["email"] == "mixte.case@example.com"
+    for variant in ("mixte.case@example.com", "MIXTE.CASE@EXAMPLE.COM"):
+        assert client.post("/api/v1/auth/register", json={"email": variant, "password": "motdepasse1"}).status_code == 400
+    assert _login(client, "MIXTE.case@example.com", "motdepasse1").status_code == 200
+    with Session(engine) as s:
+        rows = s.exec(select(AuthUser).where(AuthUser.email.ilike("mixte.case@example.com"))).all()
+        assert [u.email for u in rows] == ["mixte.case@example.com"]
+        assert len(s.exec(select(User).where(User.email.ilike("mixte.case@example.com"))).all()) == 1
+
+
+def test_legacy_mixed_case_account_still_works(client):
+    """BE-3 : un compte existant enregistré avec des majuscules est trouvé sans migration et n'est pas modifié."""
+    uid = _insert_legacy("Legacy.User@Example.com")
+    assert _login(client, "legacy.user@example.com", "ancien1234").status_code == 200
+    assert client.post("/api/v1/auth/register", json={"email": "legacy.user@example.com", "password": "motdepasse1"}).status_code == 400
+    sent.clear()
+    assert client.post("/api/v1/auth/otp/request", json={"identifier": "LEGACY.USER@example.com", "channel": "email", "purpose": "login"}).status_code == 202
+    assert len(sent) == 1
+    r = client.post("/api/v1/auth/otp/verify", json={"identifier": "legacy.user@EXAMPLE.com", "channel": "email", "purpose": "login", "code": _code_from_sent()},
+                    headers={"x-client-type": "mobile"})
+    assert r.status_code == 200 and r.json()["user"]["email"].lower() == "legacy.user@example.com"
+    with Session(engine) as s:
+        assert s.get(AuthUser, uid).email == "Legacy.User@Example.com"  # rien n'est réécrit
+
+
+def test_pending_otp_issued_before_normalization_still_valid(client):
+    from datetime import datetime, timedelta
+    _insert_legacy("Pending@Example.com")
+    with Session(engine) as s:
+        s.add(AuthOTP(identifier="Pending@Example.com", purpose="login", code_hash=central._hash_otp("424242"),
+                      expires_at=datetime.utcnow() + timedelta(minutes=5)))
+        s.commit()
+    r = client.post("/api/v1/auth/otp/verify", json={"identifier": "pending@example.com", "channel": "email", "purpose": "login", "code": "424242"})
+    assert r.status_code == 200
+
+
+def test_existing_case_duplicates_resolved_deterministically(client):
+    """BE-3 : deux comptes existants ne différant que par la casse → choix stable, jamais d'erreur."""
+    older = _insert_legacy("Dup@Example.com", password="premier123")
+    newer = _insert_legacy("dup@example.com", password="second1234")
+    with Session(engine) as s:
+        assert central._by_email(s, "dup@example.com").id == newer   # adresse exacte
+        assert central._by_email(s, "Dup@Example.com").id == older   # adresse exacte
+        assert central._by_email(s, "DUP@EXAMPLE.COM").id == older   # sinon le plus ancien
+    assert _login(client, "dup@example.com", "second1234").status_code == 200
+    import authuser_email_case_audit as audit  # scripts/ (lecture seule)
+    result = audit.audit(engine)
+    groups = [g for g in result["duplicate_groups"] if {i for i, _m, _c in g} == {older, newer}]
+    assert len(groups) == 1 and all("***@" in m for _i, m, _c in groups[0])
+
+
+def test_concurrent_registration_same_address_different_case(client, monkeypatch):
+    """BE-3 : deux inscriptions simultanées (« Race@… » et « race@… ») : une seule réussit, l'autre reçoit 400, pas 500."""
+    assert client.post("/api/v1/auth/register", json={"email": "Race@Example.com", "password": "motdepasse1"}).status_code == 201
+    # la seconde requête a passé la vérification d'existence avant que la première ne soit enregistrée
+    monkeypatch.setattr(central, "_by_email", lambda session, email: None)
+    r = client.post("/api/v1/auth/register", json={"email": "race@EXAMPLE.com", "password": "motdepasse1"})
+    assert r.status_code == 400
+    monkeypatch.undo()
+    with Session(engine) as s:
+        assert len(s.exec(select(AuthUser).where(AuthUser.email.ilike("race@example.com"))).all()) == 1
+
+
+def test_upsert_credentials_case_insensitive(client):
+    with Session(engine) as s:
+        a = central.upsert_credentials(s, "Partenaire@Example.com", "premier123")
+        b = central.upsert_credentials(s, "partenaire@example.com", "second1234")
+        assert a["id"] == b["id"] and a["email"] == "partenaire@example.com"
 
 
 def test_change_password(client):
