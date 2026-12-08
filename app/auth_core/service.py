@@ -162,13 +162,16 @@ def _email_quota_ok(email: str, purpose: str) -> bool:
 
 def create_otp(session: Session, email: str, purpose: str) -> Optional[str]:
     """Renvoie le code à envoyer, ou None (réponse neutre côté appelant) : purpose inconnu,
-    aucun compte (sauf `login`, voir SIGNUP_PURPOSES), adresse invalide ou limite par
-    adresse atteinte."""
+    aucun compte (sauf `login`, voir SIGNUP_PURPOSES), compte désactivé, adresse invalide
+    ou limite par adresse atteinte."""
     if purpose not in OTP_PURPOSES:
         return None
-    if not _by_email(session, email):
+    user = _by_email(session, email)
+    if user is None:
         if purpose not in SIGNUP_PURPOSES or not _valid_email(email):
             return None
+    elif not user.is_active:
+        return None
     if not _email_quota_ok(email, purpose):
         return None
     code = "".join(secrets.choice("0123456789") for _ in range(settings.otp_length))
@@ -193,6 +196,10 @@ def verify_otp(session: Session, email: str, purpose: str, code: str) -> dict:
         user = _create_verified(session, email)
     if not user:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
+    # Compte désactivé entre la demande et la validation du code : aucune session
+    # (même règle que /auth/login, vérifiée seulement après un code valide).
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Ce compte est désactivé.")
     user.is_verified = True
     session.add(user)
     session.commit()
