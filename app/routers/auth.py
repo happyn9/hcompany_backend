@@ -202,6 +202,10 @@ def verify_otp_code(
     session: Session = Depends(get_session),
 ):
     central = central_auth.verify_otp(session, payload.identifier.strip(), payload.purpose.value, payload.code)
+    # Profil local désactivé (statut propre à H-Company) : même refus que /auth/login.
+    local_user = resolve_local_user(session, uid=central["user"]["id"], email=central["user"]["email"])
+    if not local_user.is_active:
+        raise HTTPException(status_code=403, detail="Ce compte est désactivé.")
     return _issue_tokens_from_central(request, response, session, central)
 
 

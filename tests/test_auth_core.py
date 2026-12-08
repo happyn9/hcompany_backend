@@ -87,6 +87,63 @@ def test_otp_login_and_password_reset(client):
     assert sent == []
 
 
+def _otp_code(client, email, purpose="login"):
+    sent.clear()
+    assert client.post("/api/v1/auth/otp/request", json={"identifier": email, "channel": "email", "purpose": purpose}).status_code == 202
+    return [c for c in sent[0][1].split() if c.rstrip(".").isdigit()][0].rstrip(".") if sent else None
+
+
+def _otp_verify(client, email, code, purpose="login"):
+    return client.post("/api/v1/auth/otp/verify", json={"identifier": email, "channel": "email", "purpose": purpose, "code": code},
+                       headers={"x-client-type": "mobile"})
+
+
+def _set_active(email, *, central=None, local=None):
+    with Session(engine) as s:
+        if central is not None:
+            a = s.exec(select(AuthUser).where(AuthUser.email == email)).one()
+            a.is_active = central
+            s.add(a)
+        if local is not None:
+            u = s.exec(select(User).where(User.email == email)).one()
+            u.is_active = local
+            s.add(u)
+        s.commit()
+
+
+def test_otp_disabled_central_account_gets_no_code_and_no_session(client):
+    """BE-4 : compte central désactivé → aucun code envoyé, aucune session par OTP."""
+    client.post("/api/v1/auth/register", json={"email": "gaby@example.com", "password": "motdepasse1"})
+    _set_active("gaby@example.com", central=False)
+    for purpose in ("login", "reset_password"):
+        assert _otp_code(client, "gaby@example.com", purpose) is None  # réponse 202 neutre, aucun e-mail
+    # compte désactivé APRÈS l'envoi du code : le code valide ne donne pas de session
+    _set_active("gaby@example.com", central=True)
+    code = _otp_code(client, "gaby@example.com")
+    _set_active("gaby@example.com", central=False)
+    assert _otp_verify(client, "gaby@example.com", "000000").status_code == 400  # mauvais code : réponse inchangée
+    r = _otp_verify(client, "gaby@example.com", code)
+    assert r.status_code == 403 and "access_token" not in r.json()
+    assert "refresh_token" not in r.cookies
+
+
+def test_otp_disabled_local_profile_gets_no_session(client):
+    """BE-4 : profil local H-Company désactivé → même refus que /auth/login."""
+    client.post("/api/v1/auth/register", json={"email": "hugo@example.com", "password": "motdepasse1"})
+    _set_active("hugo@example.com", local=False)
+    assert _login(client, "hugo@example.com", "motdepasse1").status_code == 403
+    code = _otp_code(client, "hugo@example.com")
+    r = _otp_verify(client, "hugo@example.com", code)
+    assert r.status_code == 403 and "access_token" not in r.json()
+
+
+def test_otp_active_account_unchanged(client):
+    client.post("/api/v1/auth/register", json={"email": "ines@example.com", "password": "motdepasse1"})
+    code = _otp_code(client, "ines@example.com")
+    r = _otp_verify(client, "ines@example.com", code)
+    assert r.status_code == 200 and r.json()["refresh_token"] and r.json()["user"]["is_verified"] is True
+
+
 def test_change_password(client):
     client.post("/api/v1/auth/register", json={"email": "dan@example.com", "password": "motdepasse1"})
     tok = _login(client, "dan@example.com", "motdepasse1").json()["access_token"]
