@@ -137,8 +137,10 @@ def _hash_otp(code: str) -> str:
 
 
 def create_otp(session: Session, email: str, purpose: str) -> Optional[str]:
-    """Renvoie le code à envoyer, ou None si aucun compte (réponse neutre côté appelant)."""
-    if purpose not in OTP_PURPOSES or not _by_email(session, email):
+    """Renvoie le code à envoyer, ou None si aucun compte ou compte désactivé (réponse
+    neutre côté appelant : on ne révèle pas l'état du compte)."""
+    user = _by_email(session, email) if purpose in OTP_PURPOSES else None
+    if not user or not user.is_active:
         return None
     code = "".join(secrets.choice("0123456789") for _ in range(settings.otp_length))
     session.add(AuthOTP(identifier=email, purpose=purpose, code_hash=_hash_otp(code),
@@ -160,6 +162,10 @@ def verify_otp(session: Session, email: str, purpose: str, code: str) -> dict:
     user = _by_email(session, email)
     if not user:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
+    # Compte désactivé entre la demande et la validation du code : aucune session
+    # (même règle que /auth/login, vérifiée seulement après un code valide).
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Ce compte est désactivé.")
     user.is_verified = True
     session.add(user)
     session.commit()
