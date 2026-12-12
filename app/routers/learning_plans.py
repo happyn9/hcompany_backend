@@ -360,7 +360,11 @@ def add_member(
     user: User = Depends(get_current_user),
 ):
     sub = _owned_active(session, user, sub_id)
-    if sub.status != "active":
+    # Même règle que `active_subscriptions` : « active » ET pas encore échu.
+    # Un bouquet dont `ends_at` est dépassé reste parfois « active » tant que
+    # `expire_overdue` n'est pas passé : il ne doit plus recevoir de membres.
+    # `ends_at` absent = pas de date de fin connue, on s'en tient au statut.
+    if sub.status != "active" or (sub.ends_at is not None and sub.ends_at <= datetime.utcnow()):
         raise HTTPException(status_code=409, detail="Ce bouquet n'est pas actif.")
     email = payload.email.lower()
     if email == (user.email or "").lower():
