@@ -20,6 +20,9 @@ from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
 from app.services.rate_limit import limiter  # noqa: E402
 
+import sys  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+
 limiter.enabled = False
 sent = []
 
@@ -81,10 +84,93 @@ def test_otp_login_and_password_reset(client):
     tok = ok.json()["access_token"]
     assert client.post("/api/v1/auth/reset-password", json={"new_password": "nouveau123"}, headers={"Authorization": f"Bearer {tok}"}).status_code == 200
     assert _login(client, "cleo@example.com", "nouveau123").status_code == 200
-    # compte inconnu : réponse neutre, aucun e-mail
+    # compte inconnu : réponse neutre, aucun e-mail pour reset_password / register
+    # (pour `login`, voir test_otp_login_creates_account_after_verification)
     sent.clear()
-    assert client.post("/api/v1/auth/otp/request", json={"identifier": "nobody@example.com", "channel": "email", "purpose": "login"}).status_code == 202
+    for purpose in ("reset_password", "register"):
+        assert client.post("/api/v1/auth/otp/request", json={"identifier": "nobody@example.com", "channel": "email", "purpose": purpose}).status_code == 202
     assert sent == []
+
+
+def _otp(client, email, purpose="login"):
+    sent.clear()
+    r = client.post("/api/v1/auth/otp/request", json={"identifier": email, "channel": "email", "purpose": purpose})
+    assert r.status_code == 202
+    if not sent:
+        return None
+    return [c for c in sent[0][1].split() if c.rstrip(".").isdigit()][0].rstrip(".")
+
+
+def _verify(client, email, code, purpose="login", mobile=True):
+    headers = {"x-client-type": "mobile"} if mobile else {}
+    return client.post("/api/v1/auth/otp/verify", json={"identifier": email, "channel": "email", "purpose": purpose, "code": code}, headers=headers)
+
+
+def _auth_user(email):
+    with Session(engine) as s:
+        return s.exec(select(AuthUser).where(AuthUser.email == email)).first()
+
+
+def test_otp_login_creates_account_after_verification(client):
+    """BE-1 (Rafiki) : connexion par code sans compte préalable ni mot de passe."""
+    email = "nouvelle@example.com"
+    code = _otp(client, email)
+    assert code is not None and sent[0][0] == email
+    # demander un code ne crée aucun compte
+    assert _auth_user(email) is None
+    # mauvais code : toujours aucun compte
+    assert _verify(client, email, "000000").status_code == 400
+    assert _auth_user(email) is None
+
+    client.cookies.clear()
+    r = _verify(client, email, code)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["refresh_token"] and body["user"]["email"] == email
+    assert body["user"]["is_verified"] is True and body["user"]["role"] == "client"
+    assert "refresh_token" not in r.cookies  # client mobile : pas de cookie
+    a = _auth_user(email)
+    assert a is not None and a.is_verified and a.hashed_password is None
+    with Session(engine) as s:
+        assert s.exec(select(User).where(User.email == email)).one().auth_uid == a.id
+    me = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {body['access_token']}"})
+    assert me.status_code == 200 and me.json()["email"] == email
+    # pas de mot de passe : la connexion par mot de passe échoue
+    assert _login(client, email, "nimportequoi1").status_code == 401
+
+    # reconnexion par code : même compte, aucun doublon
+    code2 = _otp(client, email)
+    r2 = _verify(client, email, code2)
+    assert r2.status_code == 200 and r2.json()["user"]["id"] == body["user"]["id"]
+    with Session(engine) as s:
+        assert len(s.exec(select(AuthUser).where(AuthUser.email == email)).all()) == 1
+
+
+def test_otp_login_existing_password_account_unchanged(client):
+    client.post("/api/v1/auth/register", json={"email": "fanny@example.com", "password": "motdepasse1"})
+    before = _auth_user("fanny@example.com")
+    code = _otp(client, "fanny@example.com")
+    r = _verify(client, "fanny@example.com", code)
+    assert r.status_code == 200
+    after = _auth_user("fanny@example.com")
+    assert after.id == before.id and after.hashed_password == before.hashed_password
+    assert _login(client, "fanny@example.com", "motdepasse1").status_code == 200
+
+
+def test_otp_login_rejects_invalid_address(client):
+    for bad in ("x@", "@example.com", "a b@example.com"):
+        assert _otp(client, bad) is None
+
+
+def test_otp_email_quota(client):
+    from app.config import settings
+    email = "quota@example.com"
+    codes = [_otp(client, email) for _ in range(settings.otp_email_max_per_window)]
+    assert all(codes)
+    # au-delà : réponse toujours neutre (202), mais plus aucun code
+    assert _otp(client, email) is None
+    # la limite est par adresse : une autre adresse n'est pas touchée
+    assert _otp(client, "autre-quota@example.com") is not None
 
 
 def _otp_code(client, email, purpose="login"):
@@ -144,6 +230,93 @@ def test_otp_active_account_unchanged(client):
     assert r.status_code == 200 and r.json()["refresh_token"] and r.json()["user"]["is_verified"] is True
 
 
+def _insert_legacy(email, password="ancien1234", **kw):
+    """Compte créé AVANT la normalisation : adresse enregistrée telle que saisie."""
+    with Session(engine) as s:
+        u = AuthUser(email=email, hashed_password=central.hash_password(password), **kw)
+        s.add(u)
+        s.commit()
+        s.refresh(u)
+        return u.id
+
+
+def _code_from_sent():
+    return [c for c in sent[0][1].split() if c.rstrip(".").isdigit()][0].rstrip(".")
+
+
+def test_new_accounts_stored_normalized_and_case_insensitive(client):
+    """BE-3 : un nouveau compte est enregistré en minuscules ; aucune variante de casse ne crée de doublon."""
+    r = client.post("/api/v1/auth/register", json={"email": "  Mixte.Case@Example.COM ", "password": "motdepasse1"})
+    assert r.status_code == 201 and r.json()["email"] == "mixte.case@example.com"
+    for variant in ("mixte.case@example.com", "MIXTE.CASE@EXAMPLE.COM"):
+        assert client.post("/api/v1/auth/register", json={"email": variant, "password": "motdepasse1"}).status_code == 400
+    assert _login(client, "MIXTE.case@example.com", "motdepasse1").status_code == 200
+    with Session(engine) as s:
+        rows = s.exec(select(AuthUser).where(AuthUser.email.ilike("mixte.case@example.com"))).all()
+        assert [u.email for u in rows] == ["mixte.case@example.com"]
+        assert len(s.exec(select(User).where(User.email.ilike("mixte.case@example.com"))).all()) == 1
+
+
+def test_legacy_mixed_case_account_still_works(client):
+    """BE-3 : un compte existant enregistré avec des majuscules est trouvé sans migration et n'est pas modifié."""
+    uid = _insert_legacy("Legacy.User@Example.com")
+    assert _login(client, "legacy.user@example.com", "ancien1234").status_code == 200
+    assert client.post("/api/v1/auth/register", json={"email": "legacy.user@example.com", "password": "motdepasse1"}).status_code == 400
+    sent.clear()
+    assert client.post("/api/v1/auth/otp/request", json={"identifier": "LEGACY.USER@example.com", "channel": "email", "purpose": "login"}).status_code == 202
+    assert len(sent) == 1
+    r = client.post("/api/v1/auth/otp/verify", json={"identifier": "legacy.user@EXAMPLE.com", "channel": "email", "purpose": "login", "code": _code_from_sent()},
+                    headers={"x-client-type": "mobile"})
+    assert r.status_code == 200 and r.json()["user"]["email"].lower() == "legacy.user@example.com"
+    with Session(engine) as s:
+        assert s.get(AuthUser, uid).email == "Legacy.User@Example.com"  # rien n'est réécrit
+
+
+def test_pending_otp_issued_before_normalization_still_valid(client):
+    from datetime import datetime, timedelta
+    _insert_legacy("Pending@Example.com")
+    with Session(engine) as s:
+        s.add(AuthOTP(identifier="Pending@Example.com", purpose="login", code_hash=central._hash_otp("424242"),
+                      expires_at=datetime.utcnow() + timedelta(minutes=5)))
+        s.commit()
+    r = client.post("/api/v1/auth/otp/verify", json={"identifier": "pending@example.com", "channel": "email", "purpose": "login", "code": "424242"})
+    assert r.status_code == 200
+
+
+def test_existing_case_duplicates_resolved_deterministically(client):
+    """BE-3 : deux comptes existants ne différant que par la casse → choix stable, jamais d'erreur."""
+    older = _insert_legacy("Dup@Example.com", password="premier123")
+    newer = _insert_legacy("dup@example.com", password="second1234")
+    with Session(engine) as s:
+        assert central._by_email(s, "dup@example.com").id == newer   # adresse exacte
+        assert central._by_email(s, "Dup@Example.com").id == older   # adresse exacte
+        assert central._by_email(s, "DUP@EXAMPLE.COM").id == older   # sinon le plus ancien
+    assert _login(client, "dup@example.com", "second1234").status_code == 200
+    import authuser_email_case_audit as audit  # scripts/ (lecture seule)
+    result = audit.audit(engine)
+    groups = [g for g in result["duplicate_groups"] if {i for i, _m, _c in g} == {older, newer}]
+    assert len(groups) == 1 and all("***@" in m for _i, m, _c in groups[0])
+
+
+def test_concurrent_registration_same_address_different_case(client, monkeypatch):
+    """BE-3 : deux inscriptions simultanées (« Race@… » et « race@… ») : une seule réussit, l'autre reçoit 400, pas 500."""
+    assert client.post("/api/v1/auth/register", json={"email": "Race@Example.com", "password": "motdepasse1"}).status_code == 201
+    # la seconde requête a passé la vérification d'existence avant que la première ne soit enregistrée
+    monkeypatch.setattr(central, "_by_email", lambda session, email: None)
+    r = client.post("/api/v1/auth/register", json={"email": "race@EXAMPLE.com", "password": "motdepasse1"})
+    assert r.status_code == 400
+    monkeypatch.undo()
+    with Session(engine) as s:
+        assert len(s.exec(select(AuthUser).where(AuthUser.email.ilike("race@example.com"))).all()) == 1
+
+
+def test_upsert_credentials_case_insensitive(client):
+    with Session(engine) as s:
+        a = central.upsert_credentials(s, "Partenaire@Example.com", "premier123")
+        b = central.upsert_credentials(s, "partenaire@example.com", "second1234")
+        assert a["id"] == b["id"] and a["email"] == "partenaire@example.com"
+
+
 def test_change_password(client):
     client.post("/api/v1/auth/register", json={"email": "dan@example.com", "password": "motdepasse1"})
     tok = _login(client, "dan@example.com", "motdepasse1").json()["access_token"]
@@ -175,3 +348,17 @@ def test_legacy_import_keeps_ids_and_is_idempotent():
         u = s.exec(select(AuthUser)).one()
         assert u.id == 41 and central.verify_password("ancien1234", u.hashed_password)
         assert import_legacy_users(s, f"sqlite:///{src}") == 0
+
+
+def test_integration_otp_signup_normalized_and_inactive_refused(client):
+    """BE-1 + BE-3 + BE-4 ensemble : inscription par code en casse mixte → un seul compte en minuscules ;
+    une autre casse retrouve ce compte ; une fois désactivé, plus de code ni de session."""
+    code = _otp(client, "Combo.User@Example.com")
+    r = _verify(client, "COMBO.user@example.com", code)
+    assert r.status_code == 200
+    a = _auth_user("combo.user@example.com")
+    assert a is not None and a.hashed_password is None
+    r2 = _verify(client, "combo.user@example.com", _otp(client, "combo.USER@example.com"))
+    assert r2.status_code == 200 and r2.json()["user"]["id"] == r.json()["user"]["id"]
+    _set_active("combo.user@example.com", central=False)
+    assert _otp(client, "Combo.User@Example.com") is None

@@ -10,9 +10,11 @@ from typing import Optional
 from urllib.parse import urlencode
 
 import bcrypt
+from email_validator import EmailNotValidError, validate_email
 from fastapi import HTTPException
 from jose import JWTError, jwt
-from sqlmodel import Session, select
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, func, select
 
 from app.auth_core import store
 from app.auth_core.models import AuthOTP, AuthUser
@@ -21,6 +23,13 @@ from app.config import settings
 ALGORITHM = "HS256"
 ISSUER = "h-company-auth"
 OTP_PURPOSES = ("login", "register", "reset_password", "admin_confirm")
+# Connexion par code e-mail sans mot de passe (Rafiki, BE-1) : pour `login`, un code est
+# envoyé même si l'adresse n'a pas encore de compte, et le compte est créé, déjà
+# vérifié, quand le code est validé. La possession de l'adresse est donc prouvée
+# avant toute création ; aucun compte n'est créé à la simple demande de code.
+SIGNUP_PURPOSES = ("login",)
+# Purposes soumis à la limite d'envoi par adresse (`admin_confirm` a ses propres garde-fous).
+EMAIL_LIMITED_PURPOSES = ("login", "register", "reset_password")
 
 # --- Mots de passe ----------------------------------------------------------------
 
@@ -94,17 +103,47 @@ def _clear(email: str) -> None:
 
 # --- Actions ---------------------------------------------------------------------------
 
+def normalize_email(email: str) -> str:
+    """Forme canonique d'une adresse : espaces retirés, tout en minuscules. Les nouveaux
+    comptes sont enregistrés sous cette forme ; les recherches l'utilisent toujours."""
+    return (email or "").strip().lower()
+
+
 def _by_email(session: Session, email: str) -> Optional[AuthUser]:
-    return session.exec(select(AuthUser).where(AuthUser.email == email)).first()
+    """Recherche insensible à la casse. Les comptes existants enregistrés avec des
+    majuscules restent trouvés sans migration. Si une base contient déjà deux comptes
+    ne différant que par la casse (voir scripts/authuser_email_case_audit.py), on
+    préfère l'adresse exacte, sinon le plus ancien : résultat stable, jamais d'erreur."""
+    norm = normalize_email(email)
+    if not norm:
+        return None
+    rows = session.exec(select(AuthUser).where(func.lower(AuthUser.email) == norm).order_by(AuthUser.id)).all()
+    if not rows:
+        return None
+    exact = (email or "").strip()
+    return next((u for u in rows if u.email == exact), rows[0])
+
+
+def _insert_user(session: Session, user: AuthUser) -> Optional[AuthUser]:
+    """Insère un compte ; None si l'adresse vient d'être prise (création concurrente :
+    l'index unique sur `email` refuse la seconde insertion de la même forme canonique)."""
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        return None
+    session.refresh(user)
+    return user
 
 
 def register(session: Session, email: str, password: str, full_name: Optional[str]) -> dict:
+    exists = HTTPException(status_code=400, detail="Un compte existe déjà avec cet e-mail.")
     if _by_email(session, email):
-        raise HTTPException(status_code=400, detail="Un compte existe déjà avec cet e-mail.")
-    user = AuthUser(email=email, hashed_password=hash_password(password), full_name=full_name)
-    session.add(user)
-    session.commit()
-    session.refresh(user)
+        raise exists
+    user = _insert_user(session, AuthUser(email=normalize_email(email), hashed_password=hash_password(password), full_name=full_name))
+    if user is None:
+        raise exists
     return user_dict(user)
 
 
@@ -136,21 +175,46 @@ def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode()).hexdigest()
 
 
+def _valid_email(email: str) -> bool:
+    try:
+        validate_email(email, check_deliverability=False)
+        return True
+    except EmailNotValidError:
+        return False
+
+
+def _email_quota_ok(email: str, purpose: str) -> bool:
+    if purpose not in EMAIL_LIMITED_PURPOSES:
+        return True
+    n = store.increment(f"otp_sent:{purpose}:{normalize_email(email)}", settings.otp_email_window_minutes * 60)
+    return n <= settings.otp_email_max_per_window
+
+
 def create_otp(session: Session, email: str, purpose: str) -> Optional[str]:
-    """Renvoie le code à envoyer, ou None si aucun compte ou compte désactivé (réponse
-    neutre côté appelant : on ne révèle pas l'état du compte)."""
-    user = _by_email(session, email) if purpose in OTP_PURPOSES else None
-    if not user or not user.is_active:
+    """Renvoie le code à envoyer, ou None (réponse neutre côté appelant) : purpose inconnu,
+    aucun compte (sauf `login`, voir SIGNUP_PURPOSES), compte désactivé, adresse invalide
+    ou limite par adresse atteinte."""
+    if purpose not in OTP_PURPOSES:
+        return None
+    user = _by_email(session, email)
+    if user is None:
+        if purpose not in SIGNUP_PURPOSES or not _valid_email(email):
+            return None
+    elif not user.is_active:
+        return None
+    if not _email_quota_ok(email, purpose):
         return None
     code = "".join(secrets.choice("0123456789") for _ in range(settings.otp_length))
-    session.add(AuthOTP(identifier=email, purpose=purpose, code_hash=_hash_otp(code),
+    session.add(AuthOTP(identifier=normalize_email(email), purpose=purpose, code_hash=_hash_otp(code),
                         expires_at=datetime.utcnow() + timedelta(minutes=settings.otp_expire_minutes)))
     session.commit()
     return code
 
 
 def verify_otp(session: Session, email: str, purpose: str, code: str) -> dict:
-    otp = session.exec(select(AuthOTP).where(AuthOTP.identifier == email, AuthOTP.purpose == purpose).order_by(AuthOTP.created_at.desc())).first()
+    # func.lower : les codes émis avant la normalisation (identifiant tel que saisi) restent valides.
+    otp = session.exec(select(AuthOTP).where(func.lower(AuthOTP.identifier) == normalize_email(email), AuthOTP.purpose == purpose)
+                       .order_by(AuthOTP.created_at.desc())).first()
     valid = False
     if otp and otp.expires_at >= datetime.utcnow() and otp.attempts < settings.otp_max_attempts:
         otp.attempts += 1
@@ -160,6 +224,8 @@ def verify_otp(session: Session, email: str, purpose: str, code: str) -> dict:
     if not valid:
         raise HTTPException(status_code=400, detail="Code invalide ou expiré.")
     user = _by_email(session, email)
+    if not user and purpose in SIGNUP_PURPOSES:
+        user = _create_verified(session, email)
     if not user:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
     # Compte désactivé entre la demande et la validation du code : aucune session
@@ -170,6 +236,20 @@ def verify_otp(session: Session, email: str, purpose: str, code: str) -> dict:
     session.add(user)
     session.commit()
     return issue_tokens(user)
+
+
+def _create_verified(session: Session, email: str) -> AuthUser:
+    """Compte sans mot de passe, créé après validation d'un code envoyé à cette adresse.
+    En cas de création concurrente (deux validations simultanées), on reprend le compte existant."""
+    user = AuthUser(email=normalize_email(email), is_verified=True)
+    session.add(user)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        return _by_email(session, email)
+    session.refresh(user)
+    return user
 
 
 def _user_from_access(session: Session, access_token: str) -> AuthUser:
@@ -204,7 +284,7 @@ def upsert_credentials(session: Session, email: str, password: str, full_name: O
         if full_name:
             user.full_name = full_name
     else:
-        user = AuthUser(email=email, hashed_password=hash_password(password), full_name=full_name, is_verified=True)
+        user = AuthUser(email=normalize_email(email), hashed_password=hash_password(password), full_name=full_name, is_verified=True)
     session.add(user)
     session.commit()
     session.refresh(user)
@@ -264,7 +344,7 @@ def google_callback(session: Session, code: str, state: str) -> tuple[dict, bool
             user.google_id = gid
         else:
             is_new = True
-            user = AuthUser(email=email, google_id=gid, full_name=claims.get("name"), is_verified=True)
+            user = AuthUser(email=normalize_email(email), google_id=gid, full_name=claims.get("name"), is_verified=True)
         session.add(user)
         session.commit()
         session.refresh(user)
