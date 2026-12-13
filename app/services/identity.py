@@ -16,6 +16,7 @@ Trois cas possibles à chaque connexion :
 
 import logging
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
 from app.models import User
@@ -28,6 +29,21 @@ def _norm(email: str) -> str:
 
 
 def resolve_local_user(session: Session, uid: int, email: str) -> User:
+    """Comme `_resolve_once`, mais sûr en cas de premières connexions simultanées.
+
+    Deux validations du même code (double clic, deux appareils) peuvent arriver en même temps pour une personne
+    qui n'a pas encore de profil local : les deux requêtes tentent l'insertion, l'index unique (`email`,
+    `auth_uid`) refuse la seconde. Plutôt qu'une erreur 500, on annule et on relit : le profil créé par l'autre
+    requête est alors trouvé et renvoyé. Une seule reprise suffit (le gagnant a validé sa transaction)."""
+    try:
+        return _resolve_once(session, uid, email)
+    except IntegrityError:
+        session.rollback()
+        logger.info("profil local créé en parallèle pour auth_uid %s : relecture", uid)
+        return _resolve_once(session, uid, email)
+
+
+def _resolve_once(session: Session, uid: int, email: str) -> User:
     """L'e-mail du jeton fait foi. Un `auth_uid` identique ne suffit pas : après la fusion
     de l'auth, les identifiants de l'ancien service et ceux de `authuser` peuvent se
     recouper, et un nouveau compte (Google, par exemple) tomberait alors sur le profil
