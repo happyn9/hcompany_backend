@@ -179,9 +179,19 @@ def _sub_read(session: Session, sub: LearningSubscription, viewer: Optional[User
     ).all()
     data = SubscriptionRead.model_validate(sub)
     data.members = [SubscriptionMemberRead.model_validate(m) for m in members]
+    data.members_count = len(members)
     if sub.ends_at and sub.status == "active":
         data.days_left = max(0, (sub.ends_at - datetime.utcnow()).days)
+    # `viewer` absent = appel interne (admin, paiement) : vue complète.
     data.is_owner = viewer is None or sub.user_id == viewer.id
+    if not data.is_owner:
+        # Un membre voit son accès, pas les autres membres ni l'achat du titulaire.
+        data.members = []
+        data.reference = None
+        data.amount_pivot = None
+        data.method = None
+        data.paid_at = None
+        data.failure_reason = None
     return data
 
 
