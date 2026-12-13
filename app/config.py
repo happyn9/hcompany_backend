@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     money_webhook_secret: str = ""  # secret HMAC partagé pour authentifier les webhooks du fournisseur (jamais dans le code ni le dépôt)
     allowed_origins: str = "https://hcompany-global.vercel.app,hcompany-e4noz7cim-happy3.vercel.app"
 
+    # --- Adresse du visiteur derrière le proxy ---
+    # Nombre d'entrées que l'infrastructure AJOUTE à la fin de X-Forwarded-For (1 = proxy Render seul). L'adresse
+    # du visiteur est lue à cette position en partant de la droite ; ce que le client a écrit à gauche est ignoré.
+    # À augmenter seulement si un autre proxy de confiance (CDN…) est placé devant Render.
+    trusted_proxy_hops: int = 1
+
     # --- OTP ---
     otp_length: int = 6
     otp_expire_minutes: int = 10

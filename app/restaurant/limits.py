@@ -25,9 +25,8 @@ Uploads :
 
 Identification : pour un appel authentifié, la clé de limitation est le COMPTE (jeton signé valide), pas l'IP :
 un compte qui abuse ne bloque ni les autres comptes, ni les autres utilisateurs d'une même adresse (NAT, proxy).
-Sans jeton valide, la clé est l'IP lue dans X-Forwarded-For (même logique que `app.services.rate_limit.client_ip`).
-Limite connue : cet en-tête est posé par le proxy ; si le proxy ne l'écrase pas, un client anonyme pourrait le
-falsifier. Les endpoints sensibles exigent une connexion, donc ce cas ne concerne que la recherche publique.
+Sans jeton valide, la clé est l'IP du visiteur (`app.services.rate_limit.client_ip`) : l'adresse que le proxy Render
+ajoute à la fin de X-Forwarded-For, jamais une adresse écrite par le client.
 
 Compteur par ENDPOINT (`key_style="endpoint"`) et non par URL : sans cela, une route à paramètre de chemin
 (`/me/reservations/{code}/cancel`, `/restaurants/{rid}/slots`…) aurait un compteur par valeur du paramètre et
