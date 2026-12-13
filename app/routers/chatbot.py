@@ -7,6 +7,8 @@ from anthropic import APIError, AsyncAnthropic
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app.services.rate_limit import client_ip
+
 router = APIRouter(prefix="/chat", tags=["chat"])
 
 MODEL = os.getenv("CHAT_MODEL", "claude-haiku-4-5-20251001")
@@ -109,11 +111,8 @@ _hits: dict[str, deque] = defaultdict(deque)
 
 
 def _client_ip(request: Request) -> str:
-    # Render place l'IP réelle dans X-Forwarded-For
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    # Même lecture que les autres limites : adresse ajoutée par le proxy Render, jamais celle écrite par le client.
+    return client_ip(request)
 
 
 def _check_rate_limit(ip: str) -> None:
