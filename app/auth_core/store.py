@@ -43,10 +43,17 @@ def delete_value(key: str) -> None:
 
 def increment(key: str, ttl_seconds: int) -> int:
     if _redis:
-        pipe = _redis.pipeline()
+        # Fenêtre fixe compatible avec toutes les versions de Redis/Valkey. `EXPIRE … NX` exige Redis >= 7.0 :
+        # les instances Redis historiques de Render restent en 6.2.14, où il échouait (erreur 500 et compteur
+        # sans expiration). `SET … NX EX` crée le compteur avec sa durée une seule fois, puis `INCR` l'augmente
+        # sans toucher à l'expiration ; les deux commandes partent dans une transaction MULTI/EXEC.
+        pipe = _redis.pipeline(transaction=True)
+        pipe.set(key, 0, ex=ttl_seconds, nx=True)
         pipe.incr(key)
-        pipe.expire(key, ttl_seconds, nx=True)
-        count, _ = pipe.execute()
+        pipe.ttl(key)
+        _, count, ttl = pipe.execute()
+        if ttl == -1:  # compteur laissé sans expiration par l'ancienne version sur Redis 6 : on la repose
+            _redis.expire(key, ttl_seconds)
         return int(count)
     entry = _mem.get(key)
     now = time.time()
