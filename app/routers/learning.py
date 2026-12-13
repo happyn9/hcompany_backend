@@ -337,19 +337,24 @@ def my_registrations(
 # --------------------------------------------------------------------------
 
 @router.post("/company-enrollment", response_model=CompanyTrainingRequestRead, status_code=201)
+@limiter.limit("10/hour")
 def submit_company_enrollment(
+    request: Request,
     payload: CompanyTrainingRequestCreate,
     session: Session = Depends(get_session),
 ):
     """Point d'entrée public du formulaire "Formation d'équipe" — pas
     d'authentification requise : une entreprise intéressée n'a pas
     nécessairement de compte H-Company. Le prix est recalculé ici à partir
-    de la grille serveur, jamais reçu tel quel du client."""
+    de la grille serveur, jamais reçu tel quel du client.
+
+    Limité par IP (10/heure, comme `POST /registrations`) : formulaire public
+    qui écrit en base et envoie un e-mail, donc cible facile pour le spam."""
     price = TRAINING_PLAN_PRICES.get(payload.plan)
     if price is None:
         raise HTTPException(status_code=422, detail="Formule invalide.")
 
-    request = CompanyTrainingRequest(
+    enrollment = CompanyTrainingRequest(
         company=payload.company,
         contact_name=payload.contact_name,
         contact_email=payload.contact_email,
@@ -360,21 +365,21 @@ def submit_company_enrollment(
         estimated_total=price * payload.employee_count,
         message=payload.message,
     )
-    session.add(request)
+    session.add(enrollment)
     session.commit()
-    session.refresh(request)
+    session.refresh(enrollment)
 
     send_email(
         payload.contact_email,
         "H-Company — Votre demande de formation d'équipe",
         f"Bonjour {payload.contact_name},\n\n"
         f"Nous avons bien reçu votre demande pour {payload.employee_count} employé(s) de {payload.company} "
-        f"sur la formule {payload.plan} mois (environ {request.estimated_total:.0f} $/mois, à confirmer). "
+        f"sur la formule {payload.plan} mois (environ {enrollment.estimated_total:.0f} $/mois, à confirmer). "
         "Notre équipe vous recontactera très prochainement pour finaliser les modalités.\n\n"
         "— L'équipe H-Company",
     )
 
-    return request
+    return enrollment
 
 
 # --------------------------------------------------------------------------
