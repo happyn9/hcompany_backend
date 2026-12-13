@@ -770,19 +770,25 @@ class SubscriptionMemberRead(BaseModel):
 
 
 class SubscriptionRead(BaseModel):
+    """Bouquet vu par un compte.
+
+    Le titulaire voit tout. Un simple membre ne reçoit ni la liste des autres
+    membres, ni les données d'achat (référence, montant, moyen de paiement,
+    date et motif d'échec) : ces champs valent alors `None` / `[]`.
+    `members_count` reste exact pour tous (places occupées)."""
     id: int
-    reference: str
+    reference: Optional[str] = None
     plan_code: str
     plan_name: str
     period: str
     seats: int = 1
     org_name: Optional[str] = None
-    amount_pivot: float
+    amount_pivot: Optional[float] = None
     pivot_currency: str
     display_currency: str = "ZMW"
     includes_inperson: bool = True
     includes_exclusive: bool = True
-    method: str
+    method: Optional[str] = None
     status: str
     simulated: bool = True
     failure_reason: Optional[str] = None
@@ -792,6 +798,7 @@ class SubscriptionRead(BaseModel):
     ends_at: Optional[datetime] = None
     days_left: Optional[int] = None
     members: list[SubscriptionMemberRead] = []
+    members_count: int = 0
     is_owner: bool = True
 
     class Config:
