@@ -263,7 +263,7 @@ def admin_update_status(
     application_id: int,
     payload: PartnerStatusUpdate,
     session: Session = Depends(get_session),
-    _admin: User = Depends(get_current_admin),
+    _admin: User = Depends(require_admin_confirmed),
 ):
     application = session.get(PartnerApplication, application_id)
     if not application:
@@ -506,7 +506,7 @@ def admin_set_user_role(
     user_id: int,
     payload: UserRoleUpdate,
     session: Session = Depends(get_session),
-    admin: User = Depends(get_current_admin),
+    admin: User = Depends(require_admin_confirmed),
 ):
     """Promeut un utilisateur au rôle agent, ou l'y retire (retour à
     'client'). Volontairement limité à ces deux valeurs : cet écran rapide
