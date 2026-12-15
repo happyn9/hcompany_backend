@@ -4,7 +4,11 @@
 Routes couvertes :
 - PATCH /api/v1/partners/admin/{id}/status (activer / refuser un partenaire) ;
 - PATCH /api/v1/partners/admin/users/{id}/role (nommer / retirer un agent) ;
-- POST  /api/v1/notifications/admin/send (notifier un utilisateur).
+- POST  /api/v1/notifications/admin/send (notifier un utilisateur) ;
+- POST   /api/v1/agents/admin (nommer ou inviter un agent) ;
+- PUT    /api/v1/agents/admin/{user_id} (titre, départements, activation) ;
+- DELETE /api/v1/agents/admin/{user_id} (retirer un agent ou une invitation) ;
+- DELETE /api/v1/agents/admin/invite/{email} (annuler une invitation).
 
 Ici, seule l'identité est simulée (get_current_user / get_current_admin) :
 require_admin_confirmed n'est PAS remplacé, le vrai contrôle du jeton tourne.
@@ -25,6 +29,7 @@ from sqlmodel import SQLModel, Session, select  # noqa: E402
 
 import app.admin_security as admin_security  # noqa: E402
 from app.admin_security import _issue  # noqa: E402
+from app.agents import AgentInvite, AgentProfile  # noqa: E402
 from app.auth_core import service as central_auth  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.database import engine  # noqa: E402
@@ -55,6 +60,8 @@ def c():
             ("ann", UserRole.client),
             ("cand", UserRole.client),
             ("cand2", UserRole.client),
+            ("dan", UserRole.client),
+            ("eve", UserRole.client),
         ):
             u = User(
                 email=f"{key}@example.com",
@@ -253,3 +260,101 @@ def test_routes_de_lecture_admin_inchangees(c):
     assert c.get("/api/v1/partners/admin/agents").status_code == 200
     assert c.get(f"/api/v1/partners/admin/{c.ids['fwd']}").status_code == 200
     assert c.get("/api/v1/notifications/admin/users/search", params={"q": "ann"}).status_code == 200
+
+
+# --- Équipe d'agents (agents/admin) -------------------------------------------------
+
+AG = "/api/v1/agents/admin"
+
+
+def _seed_agent_eve(c):
+    """Eve est agente (profil existant) et une invitation est en attente."""
+    with Session(engine) as s:
+        u = s.get(User, c.ids["eve"])
+        u.role = UserRole.agent
+        s.add(u)
+        if not s.exec(select(AgentProfile).where(AgentProfile.user_id == u.id)).first():
+            s.add(AgentProfile(user_id=u.id, title="Support", departments="shopping"))
+        if not s.exec(select(AgentInvite).where(AgentInvite.email == "pending@example.com")).first():
+            s.add(AgentInvite(email="pending@example.com", full_name="P", title="", departments="lodging"))
+        s.commit()
+        return s.exec(select(AgentInvite).where(AgentInvite.email == "pending@example.com")).first().id
+
+
+def _agent_routes(c):
+    return [
+        ("POST", AG, {"json": {"email": "dan@example.com", "title": "Support", "departments": ["shopping"]}}),
+        ("PUT", f"{AG}/{c.ids['eve']}", {"json": {"departments": ["transport"]}}),
+        ("DELETE", f"{AG}/{c.ids['eve']}", {}),
+        ("DELETE", f"{AG}/invite/pending@example.com", {}),
+    ]
+
+
+def test_agents_admin_sans_confirmation_refuse_sans_effet(c):
+    as_(c, "boss")
+    _seed_agent_eve(c)
+    for method, url, kw in _agent_routes(c):
+        for label, tok in bad_tokens(c).items():
+            r = send(c, method, url, tok, **kw)
+            assert r.status_code == 428, (method, url, label, r.status_code, r.text)
+    with Session(engine) as s:
+        assert s.get(User, c.ids["dan"]).role == UserRole.client
+        assert s.exec(select(AgentProfile).where(AgentProfile.user_id == c.ids["dan"])).first() is None
+        eve = s.exec(select(AgentProfile).where(AgentProfile.user_id == c.ids["eve"])).first()
+        assert eve is not None and eve.departments == "shopping"
+        assert s.get(User, c.ids["eve"]).role == UserRole.agent
+        assert s.exec(select(AgentInvite).where(AgentInvite.email == "pending@example.com")).first() is not None
+
+
+def test_agents_admin_non_admin_refuse_meme_avec_jeton(c):
+    _seed_agent_eve(c)
+    tok = token_for(c, "boss")
+    as_(c, "dan")
+    for method, url, kw in _agent_routes(c):
+        assert send(c, method, url, tok, **kw).status_code == 403, (method, url)
+    as_(c, "boss")
+
+
+def test_agents_admin_regles_metier_inchangees_avec_jeton(c):
+    as_(c, "boss")
+    _seed_agent_eve(c)
+    tok = token_for(c, "boss")
+    # Pas de département valide, compte admin, agent déjà en place, invitation en double.
+    assert send(c, "POST", AG, tok, json={"email": "dan@example.com", "departments": ["bogus"]}).status_code == 422
+    assert send(c, "POST", AG, tok, json={"email": "other@example.com", "departments": ["shopping"]}).status_code == 422
+    assert send(c, "POST", AG, tok, json={"email": "eve@example.com", "departments": ["shopping"]}).status_code == 409
+    assert send(c, "POST", AG, tok, json={"email": "pending@example.com", "departments": ["shopping"]}).status_code == 409
+    # Inconnus et départements vides.
+    assert send(c, "PUT", f"{AG}/999999", tok, json={"title": "x"}).status_code == 404
+    assert send(c, "PUT", f"{AG}/{c.ids['eve']}", tok, json={"departments": ["bogus"]}).status_code == 422
+    assert send(c, "DELETE", f"{AG}/999999", tok).status_code == 404
+    assert send(c, "DELETE", f"{AG}/invite/nobody@example.com", tok).status_code == 404
+
+
+def test_agents_admin_fonctionne_avec_jeton_valable(c):
+    as_(c, "boss")
+    _seed_agent_eve(c)
+    tok = token_for(c, "boss")
+    r = send(c, "POST", AG, tok, json={"email": "dan@example.com", "title": "Support", "departments": ["shopping"]})
+    assert r.status_code == 201 and r.json()["status"] == "created", r.text
+    r = send(c, "POST", AG, tok, json={"email": "New.Agent@example.com", "departments": ["tourism"]})
+    assert r.status_code == 201 and r.json()["status"] == "invited", r.text
+    r = send(c, "PUT", f"{AG}/{c.ids['eve']}", tok, json={"departments": ["transport"], "title": "Chef"})
+    assert r.status_code == 200, r.text
+    assert send(c, "DELETE", f"{AG}/invite/new.agent@example.com", tok).status_code == 204
+    assert send(c, "DELETE", f"{AG}/invite/pending@example.com", tok).status_code == 204
+    assert send(c, "DELETE", f"{AG}/{c.ids['dan']}", tok).status_code == 204
+    with Session(engine) as s:
+        assert s.get(User, c.ids["dan"]).role == UserRole.client
+        assert s.exec(select(AgentProfile).where(AgentProfile.user_id == c.ids["dan"])).first() is None
+        eve = s.exec(select(AgentProfile).where(AgentProfile.user_id == c.ids["eve"])).first()
+        assert eve.departments == "transport" and eve.title == "Chef"
+        assert s.exec(select(AgentInvite)).all() == []
+
+
+def test_agents_admin_lectures_sans_confirmation(c):
+    as_(c, "boss")
+    _seed_agent_eve(c)
+    assert c.get(AG).status_code == 200
+    assert c.get(f"{AG}/departments").status_code == 200
+    assert c.get(f"{AG}/{c.ids['eve']}/stats").status_code == 200
