@@ -16,6 +16,7 @@ router = APIRouter(prefix="/api/v1/assistant", tags=["assistant"])
 admin = APIRouter(prefix="/api/v1/assistant/admin", tags=["assistant-admin"])
 
 THRESHOLD = 0.6  # en dessous : l'assistante ne répond pas, elle propose un agent
+MAX_GAPS = 2000  # questions à enseigner gardées au plus (protège la table d'un envoi massif)
 
 
 class AskIn(BaseModel):
@@ -28,6 +29,7 @@ class AskIn(BaseModel):
 def ask(request: Request, payload: AskIn, session: Session = Depends(get_session)):
     hits = S.get_index(session).search(payload.question, payload.lang, k=3)
     if not hits or hits[0][2] < THRESHOLD:
+        record_gap(session, payload.question, payload.lang)
         return {"answer": None, "confidence": round(hits[0][2], 2) if hits else 0.0, "escalate": True, "entry_id": None, "link": None, "related": []}
     doc, _, conf = hits[0]
     if doc.entry_id:
@@ -61,6 +63,26 @@ def feedback(request: Request, payload: FeedbackIn, session: Session = Depends(g
     session.commit()
     S.invalidate()
     return {"ok": True, "active": e.active}
+
+
+def record_gap(session: Session, question: str, lang: str) -> None:
+    """Question restée sans réponse sûre : notée (source « gap », inactive) pour que l'équipe l'ENSEIGNE.
+    Dans l'admin : GET /assistant/admin/entries?source=gap (les plus demandées ont `uses` élevé), puis
+    PATCH avec la réponse et active=true : l'assistante la sait aussitôt. Données perso masquées."""
+    q = S.sanitize(question)
+    if not q or len(S.tokens(q)) < 2:
+        return
+    q = q[:500]
+    e = session.exec(select(KnowledgeEntry).where(KnowledgeEntry.source == "gap", KnowledgeEntry.question == q)).first()
+    if e:
+        e.uses += 1
+    else:
+        from sqlalchemy import func
+        if session.exec(select(func.count()).select_from(KnowledgeEntry).where(KnowledgeEntry.source == "gap")).one() >= MAX_GAPS:
+            return
+        e = KnowledgeEntry(question=q, answer="", lang=lang, source="gap", active=False, uses=1)
+    session.add(e)
+    session.commit()
 
 
 def learn_from_agent(session: Session, thread_code: str, question: str, answer: str) -> Optional[int]:
@@ -115,8 +137,11 @@ def update_entry(entry_id: int, payload: EntryIn, session: Session = Depends(get
         raise HTTPException(status_code=404, detail="Entrée introuvable.")
     for k, v in payload.model_dump().items():
         setattr(e, k, v)
+    if e.source == "gap" and e.active and e.answer.strip():
+        e.source = "admin"  # question enseignée par l'équipe : elle entre dans la base
     session.add(e)
     session.commit()
+    session.refresh(e)  # sinon la réponse renvoyée est vide (objet expiré après commit)
     S.invalidate()
     return _read(e)
 

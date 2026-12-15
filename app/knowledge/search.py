@@ -51,6 +51,21 @@ def tokens(text: str) -> list[str]:
     return out
 
 
+def edit_distance(a: str, b: str, limit: int = 2) -> int:
+    """Distance de Levenshtein, arrêtée dès qu'elle dépasse `limit`."""
+    if a == b:
+        return 0
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            cur[j] = min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + (ca != cb))
+        if min(cur) > limit:
+            return limit + 1
+        prev = cur
+    return prev[-1]
+
+
 @dataclass
 class Doc:
     key: str
@@ -79,9 +94,23 @@ class Index:
     def idf(self, t: str) -> float:
         return math.log(1 + (self.N - self.df.get(t, 0) + 0.5) / (self.df.get(t, 0) + 0.5))
 
+    def correct(self, t: str) -> str:
+        """Faute de frappe : un mot inconnu est remplacé par le mot connu le plus proche (« comander » → « command »)."""
+        if t in self.df or len(t) < 4 or t.isdigit():
+            return t
+        limit = 2 if len(t) >= 8 else 1
+        best, best_d = t, limit + 1
+        for v in self.df:
+            if abs(len(v) - len(t)) > limit or v.isdigit():
+                continue
+            d = edit_distance(t, v, limit)
+            if d < best_d or (d == best_d and best != t and self.df[v] > self.df[best]):
+                best, best_d = v, d
+        return best if best_d <= limit else t
+
     def search(self, query: str, lang: str = "fr", k: int = 3) -> list[tuple[Doc, float, float]]:
         """→ [(doc, score BM25, confiance 0..1)]. Confiance = part du poids (idf) des mots de la question retrouvée dans le doc."""
-        q = [t for t in dict.fromkeys(tokens(query))]
+        q = [t for t in dict.fromkeys(self.correct(t) for t in tokens(query))]
         known = [t for t in q if t in self.df]
         if not known:
             return []

@@ -72,3 +72,29 @@ def test_feedback_pauses_bad_learned_answers(c):
     assert c.get(f"{A}/admin/entries", params={"source": "agent"}).status_code == 200
     assert c.delete(f"{A}/admin/entries/{eid}").status_code == 200
     assert c.post(f"{A}/feedback", json={"entry_id": 99999, "helpful": True}).status_code == 404
+
+
+def test_typos_are_tolerated(c):
+    e = c.post(f"{A}/admin/entries", json={"question": "Comment suivre ma livraison de repas ?", "answer": "Ouvrez Mes commandes dans H-Food : le statut se met à jour à chaque étape.", "lang": "fr"}).json()
+    r = c.post(f"{A}/ask", json={"question": "comment suivre ma livriason de repas", "lang": "fr"}).json()   # faute de frappe
+    assert not r["escalate"] and r["entry_id"] == e["id"]
+    assert S.edit_distance("livraison", "livriason") == 2 and S.edit_distance("abc", "xyzuvw", 1) == 2
+
+
+def test_unanswered_questions_are_kept_for_the_team_to_teach(c):
+    q = "Proposez-vous des cours de danse traditionnelle ?"
+    for _ in range(2):
+        assert c.post(f"{A}/ask", json={"question": q, "lang": "fr"}).json()["escalate"] is True
+    c.post(f"{A}/ask", json={"question": "ok", "lang": "fr"})  # trop court : pas noté
+    c.post(f"{A}/ask", json={"question": "Mon numéro +260 977 123 456, livrez-vous à Ndola ?", "lang": "fr"})
+    gaps = c.get(f"{A}/admin/entries", params={"source": "gap"}).json()
+    g = next(x for x in gaps if x["question"] == q)
+    assert g["uses"] == 2 and g["active"] is False and g["answer"] == ""
+    assert all("977" not in x["question"] for x in gaps) and not any(x["question"] == "ok" for x in gaps)
+    # pas encore enseignée : toujours pas de réponse
+    assert c.post(f"{A}/ask", json={"question": q, "lang": "fr"}).json()["answer"] is None
+    # l'équipe l'enseigne : Avila la sait aussitôt
+    t = c.patch(f"{A}/admin/entries/{g['id']}", json={"question": q, "answer": "Pas pour le moment : nos formations portent sur l'informatique et le design.", "lang": "fr", "active": True}).json()
+    assert t["source"] == "admin"
+    r = c.post(f"{A}/ask", json={"question": "cours de danse traditionnelle", "lang": "fr"}).json()
+    assert not r["escalate"] and "informatique" in r["answer"]
