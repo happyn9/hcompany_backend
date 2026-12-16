@@ -79,6 +79,8 @@ def _state(session: Session, user: User) -> dict:
             "paid_until": until.isoformat() if until else None,
             "days_left": svc.days_left(until, now),
             "requested_at": row.requested_at.isoformat() if row and row.requested_at and state == "requested" else None,
+            # le partenaire peut l'ouvrir lui-même (gratuit, déjà payé, Pro) ; sinon : demande payante
+            "can_activate": state in svc.USABLE_STATES or svc.can_self_activate(session, user, row),
             "has_profile": _profile_exists(session, user, m),
         })
     return {

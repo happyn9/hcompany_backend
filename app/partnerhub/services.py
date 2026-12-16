@@ -115,6 +115,14 @@ def activation_billing(session: Session, user: User, row: Optional[PartnerModule
     )
 
 
+def can_self_activate(session: Session, user: User, row: Optional[PartnerModule]) -> bool:
+    try:
+        activation_billing(session, user, row)
+        return True
+    except HTTPException:
+        return False
+
+
 def check_can_activate(session: Session, user: User, module: str) -> str:
     row = session.exec(select(PartnerModule).where(PartnerModule.user_id == user.id, PartnerModule.module == module)).first()
     return activation_billing(session, user, row)

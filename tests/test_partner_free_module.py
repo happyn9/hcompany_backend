@@ -71,12 +71,18 @@ def test_one_free_module_then_paid(c):
     assert st["offer"]["free_available"] is False and st["offer"]["free_used"] == 1
     # 2e module : refusé, il faut une demande
     assert c.post(f"{M}/shopping/activate").status_code == 402
+    st = c.get(M).json()
+    assert mod(st, "restaurant")["can_activate"] and not mod(st, "shopping")["can_activate"]
     # le module gratuit ne se « déplace » pas : désactiver puis activer un autre reste payant
     c.post(f"{M}/restaurant/deactivate")
     assert c.post(f"{M}/shopping/activate").status_code == 402
     # réactiver le module gratuit garde la même échéance
     r2 = mod(c.post(f"{M}/restaurant/activate").json(), "restaurant")
     assert r2["state"] == "trial" and r2["paid_until"] == r["paid_until"]
+    c.post(f"{M}/restaurant/deactivate")
+    off = mod(c.get(M).json(), "restaurant")
+    assert off["state"] == "off" and off["can_activate"]  # le module gratuit désactivé se rouvre sans demande
+    c.post(f"{M}/restaurant/activate")
 
 
 def test_request_extra_module(c):
