@@ -151,4 +151,5 @@ def test_chain_single_head(db):
     db.ok("upgrade", D1)
     heads = {ln.split()[0] for ln in db.alembic("heads").stdout.splitlines() if "(head)" in ln}
     D2, E = "b5d2c3e4f6a7", "c6e3d4f5a7b8"  # D2 prolonge D1, E prolonge D2
+    heads = {E if h == "a7d3e5f9b2c1" else h for h in heads}  # offre partenaire (1 module gratuit) prolonge E
     assert E in heads and D2 not in heads and D1 not in heads and C2 not in heads and heads - {E} <= {"a1d5c8e2f4b7"}

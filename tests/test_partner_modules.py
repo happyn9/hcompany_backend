@@ -76,12 +76,9 @@ def test_activation_bootstraps_profiles(c):
     host = c.get("/api/v1/lodging/host/me").json()
     assert host["display_name"] == "Chez Mwila" and host["phone"] == "0971234567"
 
-    r = c.post(f"{M}/transport/activate").json()
-    assert next(m for m in r["modules"] if m["key"] == "transport")["has_profile"]
-    op = c.get("/api/v1/transport/operator/me").json()
-    assert op["status"] == "approved"
-
-    # Plan Standard : 2 apps maximum — la 3e demande le plan Pro
+    # Offre : un seul module gratuit — le 2e est payant (demande validée par l'admin, ou plan Pro)
+    assert lodging["state"] == "trial" and lodging["days_left"] == 30
+    assert c.post(f"{M}/transport/activate").status_code == 402
     assert c.post(f"{M}/learning/activate").status_code == 402
     from app.partnerhub.models import PartnerPlan
     with Session(engine) as s:
@@ -91,6 +88,10 @@ def test_activation_bootstraps_profiles(c):
         row.plan = "pro"
         s.add(row)
         s.commit()
+    r = c.post(f"{M}/transport/activate").json()
+    assert next(m for m in r["modules"] if m["key"] == "transport")["has_profile"]
+    op = c.get("/api/v1/transport/operator/me").json()
+    assert op["status"] == "approved"
     r = c.post(f"{M}/learning/activate").json()
     learning = next(m for m in r["modules"] if m["key"] == "learning")
     assert learning["active"] and not learning["has_profile"]

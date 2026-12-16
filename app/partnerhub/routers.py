@@ -69,11 +69,13 @@ def _hub(session: Session, user: User) -> dict:
     b = svc.branding_of(session, user.id)
     apps = []
     for m in MODULES:
-        active = bool(rows.get(m) and rows[m].active)
-        apps.append({"key": m, "active": active, "has_profile": _profile_exists(session, user, m), "revenue": module_revenue(session, user, m) if active else None})
+        state = svc.module_state(rows.get(m), pro)
+        active = state in svc.USABLE_STATES
+        apps.append({"key": m, "active": active, "state": state, "has_profile": _profile_exists(session, user, m), "revenue": module_revenue(session, user, m) if active else None})
     return {
         "plan": {"name": "pro" if pro else "standard", "max_apps": lim, "pro_until": plan.pro_until.isoformat() if plan.pro_until else None,
                  "upgrade_requested": bool(plan.upgrade_requested_at and not pro), "pro_price_usd": svc.PLAN_PRO_PRICE_USD},
+        "offer": svc.offer(),
         "apps_used": svc.active_module_count(session, user.id),
         "apps": apps,
         "features": {
@@ -151,8 +153,10 @@ def pending_requests(session: Session = Depends(get_session), admin: User = Depe
     def who(uid):
         u = session.get(User, uid)
         return {"user_id": uid, "email": u.email if u else "", "name": u.full_name if u else "", "partner_code": u.partner_code if u else None}
+    mods = session.exec(select(PartnerModule).where(PartnerModule.billing == "requested").order_by(PartnerModule.requested_at)).all()
     return {"upgrades": [{**who(p.user_id), "requested_at": p.upgrade_requested_at.isoformat()} for p in plans],
-            "features": [{**who(f.user_id), "id": f.id, "key": f.key, "requested_at": f.requested_at.isoformat()} for f in feats]}
+            "features": [{**who(f.user_id), "id": f.id, "key": f.key, "requested_at": f.requested_at.isoformat()} for f in feats],
+            "modules": [{**who(m.user_id), "id": m.id, "module": m.module, "requested_at": m.requested_at.isoformat() if m.requested_at else None} for m in mods]}
 
 
 @admin_router.put("/users/{user_id}/plan")
@@ -184,6 +188,98 @@ def decide_feature(feature_id: int, payload: FeatureDecision, session: Session =
     session.add(f)
     session.commit()
     return {"id": f.id, "key": f.key, "status": f.status}
+
+
+# --- Modules des partenaires : l'admin contrôle tout (paiement, prolongation, suspension) ---
+
+def _admin_module(session: Session, m: PartnerModule, now: datetime) -> dict:
+    u = session.get(User, m.user_id)
+    pro = svc.is_pro(svc.get_plan(session, m.user_id))
+    state = svc.module_state(m, pro, now)
+    return {
+        "id": m.id, "user_id": m.user_id, "email": u.email if u else "", "name": u.full_name if u else "",
+        "partner_code": u.partner_code if u else None, "module": m.module, "state": state, "billing": m.billing,
+        "paid_until": m.paid_until.isoformat() if m.paid_until else None,
+        "days_left": svc.days_left(m.paid_until, now),
+        "requested_at": m.requested_at.isoformat() if m.requested_at else None,
+        "activated_at": m.activated_at.isoformat() if m.activated_at else None,
+        "reference": m.reference,
+    }
+
+
+ADMIN_MODULE_FILTERS = {
+    "requested": ("requested",),
+    "due": ("payment_due",),
+    "active": ("trial", "paid", "pro", "legacy", "payment_due"),
+    "suspended": ("suspended",),
+}
+
+
+@admin_router.get("/modules")
+def admin_modules(status: str = "all", session: Session = Depends(get_session), admin: User = Depends(require_admin_confirmed)):
+    """Tous les modules des partenaires, avec leur échéance. `status` : all | requested | due | active | suspended.
+    Ordre : demandes, paiements dus, puis échéances les plus proches."""
+    if status != "all" and status not in ADMIN_MODULE_FILTERS:
+        raise HTTPException(status_code=422, detail="Filtre inconnu.")
+    now = datetime.utcnow()
+    rows = [_admin_module(session, m, now) for m in session.exec(select(PartnerModule).order_by(PartnerModule.id.desc()).limit(500)).all()]
+    rows = [r for r in rows if r["state"] != "off" and (status == "all" or r["state"] in ADMIN_MODULE_FILTERS[status])]
+    rank = {"requested": 0, "payment_due": 1}
+    rows.sort(key=lambda r: (rank.get(r["state"], 2), r["paid_until"] or "9999"))
+    return rows
+
+
+class ModuleDecision(BaseModel):
+    action: str = Field(pattern="^(grant|extend|suspend|reject)$")
+    months: Optional[int] = Field(default=None, ge=1, le=36)  # grant : durée payée
+    days: Optional[int] = Field(default=None, ge=1, le=365)  # extend : jours ajoutés (gratuit ou payé)
+    reference: str = Field(default="", max_length=80)
+
+
+@admin_router.put("/modules/{module_id}")
+def decide_module(module_id: int, payload: ModuleDecision, session: Session = Depends(get_session), admin: User = Depends(require_admin_confirmed)):
+    """grant : paiement reçu, module ouvert pour `months` mois (à la suite de la période en cours) ;
+    extend : prolonge la période gratuite ou payée de `days` jours ;
+    suspend : ferme le module (le partenaire ne peut pas le rouvrir seul) ;
+    reject : refuse une demande."""
+    from app.routers.partner_modules import _bootstrap
+    m = session.get(PartnerModule, module_id)
+    if m is None:
+        raise HTTPException(status_code=404, detail="Module introuvable.")
+    now = datetime.utcnow()
+    start = m.paid_until if m.paid_until and m.paid_until > now else now
+    if payload.action == "grant":
+        if not payload.months:
+            raise HTTPException(status_code=422, detail="Indiquez la durée payée (en mois).")
+        app = session.exec(select(PartnerApplication).where(PartnerApplication.user_id == m.user_id)).first()
+        u = session.get(User, m.user_id)
+        m.billing, m.active, m.deactivated_at, m.requested_at = "paid", True, None, None
+        m.paid_until = start + timedelta(days=30 * payload.months)
+        m.reference = payload.reference.strip()
+        if m.activated_at is None:
+            m.activated_at = now
+        if app is not None and u is not None:
+            _bootstrap(session, u, app, m.module)
+    elif payload.action == "extend":
+        if not payload.days:
+            raise HTTPException(status_code=422, detail="Indiquez le nombre de jours.")
+        if m.billing not in ("trial", "paid"):
+            raise HTTPException(status_code=409, detail="Seule une période gratuite ou payée se prolonge.")
+        m.paid_until = start + timedelta(days=payload.days)
+        if payload.reference:
+            m.reference = payload.reference.strip()
+    elif payload.action == "suspend":
+        if m.billing in ("requested", "rejected"):
+            raise HTTPException(status_code=409, detail="Ce module n'est pas ouvert.")
+        m.billing, m.active, m.deactivated_at = "suspended", False, now
+    else:  # reject
+        if m.billing != "requested":
+            raise HTTPException(status_code=409, detail="Aucune demande en attente pour ce module.")
+        m.billing, m.active, m.requested_at = "rejected", False, None
+    session.add(m)
+    session.commit()
+    session.refresh(m)
+    return _admin_module(session, m, now)
 
 
 class InviteIn(BaseModel):

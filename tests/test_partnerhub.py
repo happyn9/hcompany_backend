@@ -49,17 +49,17 @@ def c():
     app.dependency_overrides.clear()
 
 
-def test_standard_limit_two_apps(c):
-    assert c.get(H).json()["plan"] == {"name": "standard", "max_apps": 2, "pro_until": None, "upgrade_requested": False, "pro_price_usd": 29}
-    assert c.post(f"{M}/lodging/activate").status_code == 200
+def test_standard_one_free_app(c):
+    assert c.get(H).json()["plan"] == {"name": "standard", "max_apps": 1, "pro_until": None, "upgrade_requested": False, "pro_price_usd": 29}
+    assert c.get(H).json()["offer"] == {"free_modules": 1, "trial_days": 30, "module_price_usd": 10, "per": "mois"}
     assert c.post(f"{M}/shopping/activate").status_code == 200
     # la boutique est créée d'office depuis le dossier partenaire : pas de second formulaire
     shop = next(a for a in c.get(H).json()["apps"] if a["key"] == "shopping")
-    assert shop["has_profile"] and shop["revenue"] == {"gross": 0.0, "net": 0.0, "count": 0}
+    assert shop["has_profile"] and shop["revenue"] == {"gross": 0.0, "net": 0.0, "count": 0} and shop["state"] == "trial"
     r = c.post(f"{M}/transport/activate")
-    assert r.status_code == 402 and "Pro" in r.json()["detail"]
-    assert c.post(f"{M}/lodging/activate").status_code == 200  # déjà active : pas comptée deux fois
-    assert c.get(H).json()["apps_used"] == 2
+    assert r.status_code == 402 and "payant" in r.json()["detail"]
+    assert c.post(f"{M}/shopping/activate").status_code == 200  # déjà active : pas comptée deux fois
+    assert c.get(H).json()["apps_used"] == 1
 
 
 def test_upgrade_request_and_admin_grant(c):
@@ -70,7 +70,7 @@ def test_upgrade_request_and_admin_grant(c):
     assert c.put(f"{H}/admin/users/{uid}/plan", json={"plan": "pro", "months": 1}).status_code == 200
     assert c.get(H).json()["plan"]["name"] == "pro"
     assert c.post(f"{M}/transport/activate").status_code == 200
-    assert c.get(H).json()["apps_used"] == 3
+    assert c.get(H).json()["apps_used"] == 2
     # Pro expiré : retour au plan Standard (les apps déjà actives restent, pas de nouvelle)
     from app.partnerhub.models import PartnerPlan
     with Session(engine) as s:

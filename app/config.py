@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     # --- CORS ---
     frontend_url: str = "https://hcompany-global.vercel.app"  # base des liens envoyés par e-mail (invitation partenaire)
     partner_invite_required: bool = True  # la candidature partenaire passe par un lien envoyé par H-Company
+    # Offre partenaire : un seul module gratuit pendant un délai, puis payant ; les modules en plus sont
+    # payants dès le départ et activés par l'admin après paiement. À la fin d'une période, rien n'est coupé
+    # automatiquement : le module passe en « paiement dû » et l'admin encaisse, prolonge ou suspend.
+    partner_free_modules: int = 1
+    partner_free_trial_days: int = 30
+    partner_module_price_usd: int = 10  # par module et par mois — à valider par H-Company
     money_provider: str = "simulated"  # simulated | pawapay
     pawapay_api_token: str = ""  # jeton API pawaPay (bearer) — sandbox ou production
     pawapay_base_url: str = "https://api.sandbox.pawapay.io"  # production : https://api.pawapay.io

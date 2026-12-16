@@ -574,6 +574,13 @@ class PartnerModule(SQLModel, table=True):
     active: bool = True
     activated_at: datetime = Field(default_factory=datetime.utcnow)
     deactivated_at: Optional[datetime] = None
+    # Facturation, décidée par l'admin : trial (le module gratuit) | paid | pro (inclus dans le plan Pro)
+    # | legacy (activé avant l'offre « 1 module gratuit ») | requested (demande en attente de paiement)
+    # | rejected | suspended. `paid_until` = fin de la période gratuite ou payée (vide = sans échéance).
+    billing: str = "trial"
+    paid_until: Optional[datetime] = None
+    requested_at: Optional[datetime] = None
+    reference: str = ""  # référence du paiement saisie par l'admin
 
 
 class QrSession(SQLModel, table=True):
