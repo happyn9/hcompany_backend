@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlmodel import Field as F, Session, SQLModel, func, select
 
+from app.admin_security import require_admin_confirmed
 from app.database import get_session
 from app.deps import get_current_admin, get_current_agent, get_current_user
 from app.models import (
@@ -208,7 +209,7 @@ def departments(_a: User = Depends(get_current_admin)):
 
 
 @admin.post("", status_code=201)
-def create_agent(payload: AgentCreate, session: Session = Depends(get_session), _a: User = Depends(get_current_admin)):
+def create_agent(payload: AgentCreate, session: Session = Depends(get_session), _a: User = Depends(require_admin_confirmed)):
     deps = clean_departments(payload.departments)
     if not deps:
         raise HTTPException(status_code=422, detail="Choisissez au moins un département valide.")
@@ -236,7 +237,7 @@ def create_agent(payload: AgentCreate, session: Session = Depends(get_session), 
 
 
 @admin.put("/{user_id}")
-def update_agent(user_id: int, payload: AgentUpdate, session: Session = Depends(get_session), _a: User = Depends(get_current_admin)):
+def update_agent(user_id: int, payload: AgentUpdate, session: Session = Depends(get_session), _a: User = Depends(require_admin_confirmed)):
     p = session.exec(select(AgentProfile).where(AgentProfile.user_id == user_id)).first()
     if not p:
         raise HTTPException(status_code=404, detail="Agent introuvable.")
@@ -255,7 +256,7 @@ def update_agent(user_id: int, payload: AgentUpdate, session: Session = Depends(
 
 
 @admin.delete("/{user_id}", status_code=204)
-def remove_agent(user_id: int, session: Session = Depends(get_session), _a: User = Depends(get_current_admin)):
+def remove_agent(user_id: int, session: Session = Depends(get_session), _a: User = Depends(require_admin_confirmed)):
     p = session.exec(select(AgentProfile).where(AgentProfile.user_id == user_id)).first()
     inv = None
     if not p:
@@ -277,7 +278,7 @@ def remove_agent(user_id: int, session: Session = Depends(get_session), _a: User
 
 
 @admin.delete("/invite/{email}", status_code=204)
-def cancel_invite(email: str, session: Session = Depends(get_session), _a: User = Depends(get_current_admin)):
+def cancel_invite(email: str, session: Session = Depends(get_session), _a: User = Depends(require_admin_confirmed)):
     inv = session.exec(select(AgentInvite).where(func.lower(AgentInvite.email) == email.lower())).first()
     if not inv:
         raise HTTPException(status_code=404, detail="Invitation introuvable.")

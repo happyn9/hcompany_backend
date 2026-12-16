@@ -3,6 +3,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
+from app.admin_security import require_admin_confirmed
 from app.database import get_session
 from app.deps import get_current_admin, get_current_user
 from app.models import Notification, User
@@ -80,7 +81,7 @@ def admin_search_users(
 def admin_send_notification(
     payload: AdminSendNotification,
     session: Session = Depends(get_session),
-    _admin: User = Depends(get_current_admin),
+    _admin: User = Depends(require_admin_confirmed),
 ):
     """Permet à l'admin de notifier un utilisateur précis directement depuis
     le dashboard (ex: suite à une demande de service, ou pour tout autre
